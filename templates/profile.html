@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>My Profile - AI Summarizer</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/accessibility.css') }}">
+</head>
+
+<body>
+    <!-- Skip to Content Link -->
+    <a href="#main-content" class="skip-to-content">Skip to main content</a>
+
+    <!-- Netflix-style Header -->
+    <header class="netflix-header" role="banner">
+        <div class="header-content">
+            <button class="hamburger-menu" aria-label="Toggle navigation menu" aria-expanded="false">
+                <span></span>
+                <span></span>
+                <span></span>
+            </button>
+
+            <a href="/" class="logo" aria-label="AI Summarizer Home">AI Summarizer</a>
+            
+            <nav role="navigation" aria-label="Main navigation">
+                <ul class="nav-menu" id="navMenu">
+                    <li><a href="/user_dash" aria-label="Go to My Library">My Library</a></li>
+                    <li><a href="/user_dash#summarizer" aria-label="Go to Summarizer section">Summarize</a></li>
+                    <li><a href="/quiz/history" aria-label="View quiz history">Quiz History</a></li>
+                </ul>
+            </nav>
+            <div class="user-profile">
+                <button class="theme-toggle" id="themeToggle" data-tooltip="Toggle theme">
+                    <span class="theme-toggle-icon" id="themeIcon">☀️</span>
+                    <span id="themeText">Light</span>
+                </button>
+                <div class="profile-avatar" aria-hidden="true">U</div>
+                <button class="btn btn-logout" onclick="logout()">Sign Out</button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Profile Content -->
+    <div class="dashboard">
+        <div class="dashboard-header">
+            <h1 class="dashboard-title">My Profile</h1>
+            <p class="dashboard-subtitle">Manage your account settings and preferences</p>
+        </div>
+
+        <div class="dashboard-content" id="main-content" role="main">
+            <!-- Profile Edit Form - US-008 -->
+            <section class="content-section">
+                <div class="profile-form-container">
+                    <h2 class="section-title">👤 Profile Information</h2>
+                    
+                    <form id="profileForm" class="profile-form">
+                        <div class="form-field">
+                            <label for="userName">Full Name</label>
+                            <input type="text" id="userName" class="form-input" 
+                                   value="{{ user.username }}" required>
+                        </div>
+
+                        <div class="form-field">
+                            <label for="userEmail">Email Address</label>
+                            <input type="email" id="userEmail" class="form-input" 
+                                   value="{{ user.email }}" required>
+                            <small class="form-hint">Email changes require verification</small>
+                        </div>
+
+                        <div class="form-field">
+                            <label for="profilePicture">Profile Picture</label>
+                            <div class="profile-picture-upload">
+                                <div class="current-picture">
+                                    <div class="profile-avatar-large">U</div>
+                                </div>
+                                <div class="upload-controls">
+                                    <input type="file" id="profilePicture" accept="image/jpeg,image/png" 
+                                           class="file-input" style="display: none;">
+                                    <button type="button" class="btn btn-secondary" 
+                                            onclick="document.getElementById('profilePicture').click()">
+                                        📷 Upload Picture
+                                    </button>
+                                    <small class="form-hint">JPG or PNG, max 5MB</small>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div id="profileStatus" class="status-message hidden"></div>
+
+                        <div class="form-actions">
+                            <button type="submit" class="btn btn-primary">Save Changes</button>
+                            <button type="button" class="btn btn-secondary" onclick="window.location.href='/user_dash'">
+                                Cancel
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </section>
+
+            <!-- Password Change Form - US-009 -->
+            <section class="content-section">
+                <div class="profile-form-container">
+                    <h2 class="section-title">🔒 Change Password</h2>
+                    
+                    <form id="passwordForm" class="profile-form">
+                        <div class="form-field">
+                            <label for="currentPassword">Current Password</label>
+                            <input type="password" id="currentPassword" class="form-input" required>
+                        </div>
+
+                        <div class="form-field">
+                            <label for="newPassword">New Password</label>
+                            <input type="password" id="newPassword" class="form-input" required>
+                            <div id="passwordStrength" class="password-strength">
+                                <div class="strength-bar">
+                                    <div id="strengthBar" class="strength-bar-fill"></div>
+                                </div>
+                                <span id="strengthText" class="strength-text"></span>
+                            </div>
+                            <small class="form-hint">
+                                Minimum 8 characters, 1 uppercase, 1 lowercase, 1 number
+                            </small>
+                        </div>
+
+                        <div class="form-field">
+                            <label for="confirmPassword">Confirm New Password</label>
+                            <input type="password" id="confirmPassword" class="form-input" required>
+                        </div>
+
+                        <div id="passwordStatus" class="status-message hidden"></div>
+
+                        <div class="form-actions">
+                            <button type="submit" class="btn btn-primary">Change Password</button>
+                        </div>
+                    </form>
+                </div>
+            </section>
+        </div>
+    </div>
+
+    <script src="{{ url_for('static', filename='js/mobile-menu.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/theme-toggle.js') }}"></script>
+    <script>
+        // Profile form submission
+        document.getElementById('profileForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            
+            const name = document.getElementById('userName').value.trim();
+            const email = document.getElementById('userEmail').value.trim();
+            const statusElement = document.getElementById('profileStatus');
+
+            statusElement.textContent = '⏳ Saving changes...';
+            statusElement.className = 'status-message status-info';
+            statusElement.classList.remove('hidden');
+
+            try {
+                const response = await fetch('/profile', {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ name, email })
+                });
+
+                const data = await response.json();
+
+                if (response.ok) {
+                    statusElement.textContent = '✅ Profile updated successfully!';
+                    statusElement.className = 'status-message status-success';
+                } else {
+                    throw new Error(data.error || 'Failed to update profile');
+                }
+            } catch (error) {
+                statusElement.textContent = '❌ ' + error.message;
+                statusElement.className = 'status-message status-error';
+            }
+        });
+
+        // Password form submission
+        document.getElementById('passwordForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            
+            const currentPassword = document.getElementById('currentPassword').value;
+            const newPassword = document.getElementById('newPassword').value;
+            const confirmPassword = document.getElementById('confirmPassword').value;
+            const statusElement = document.getElementById('passwordStatus');
+
+            if (newPassword !== confirmPassword) {
+                statusElement.textContent = '⚠️ Passwords do not match';
+                statusElement.className = 'status-message status-error';
+                statusElement.classList.remove('hidden');
+                return;
+            }
+
+            if (!validatePassword(newPassword)) {
+                statusElement.textContent = '⚠️ Password does not meet requirements';
+                statusElement.className = 'status-message status-error';
+                statusElement.classList.remove('hidden');
+                return;
+            }
+
+            statusElement.textContent = '⏳ Changing password...';
+            statusElement.className = 'status-message status-info';
+            statusElement.classList.remove('hidden');
+
+            try {
+                const response = await fetch('/profile/password', {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ 
+                        current_password: currentPassword,
+                        new_password: newPassword 
+                    })
+                });
+
+                const data = await response.json();
+
+                if (response.ok) {
+                    statusElement.textContent = '✅ Password changed successfully!';
+                    statusElement.className = 'status-message status-success';
+                    
+                    // Clear form
+                    document.getElementById('passwordForm').reset();
+                } else {
+                    throw new Error(data.error || 'Failed to change password');
+                }
+            } catch (error) {
+                statusElement.textContent = '❌ ' + error.message;
+                statusElement.className = 'status-message status-error';
+            }
+        });
+
+        // Password strength indicator
+        document.getElementById('newPassword').addEventListener('input', (e) => {
+            const password = e.target.value;
+            const strength = calculatePasswordStrength(password);
+            
+            const strengthBar = document.getElementById('strengthBar');
+            const strengthText = document.getElementById('strengthText');
+
+            strengthBar.style.width = strength.percentage + '%';
+            strengthBar.className = 'strength-bar-fill strength-' + strength.level;
+            strengthText.textContent = strength.text;
+        });
+
+        function calculatePasswordStrength(password) {
+            let score = 0;
+            
+            if (password.length >= 8) score += 25;
+            if (password.length >= 12) score += 25;
+            if (/[a-z]/.test(password)) score += 12.5;
+            if (/[A-Z]/.test(password)) score += 12.5;
+            if (/[0-9]/.test(password)) score += 12.5;
+            if (/[^a-zA-Z0-9]/.test(password)) score += 12.5;
+
+            if (score < 40) {
+                return { percentage: score, level: 'weak', text: 'Weak' };
+            } else if (score < 70) {
+                return { percentage: score, level: 'medium', text: 'Medium' };
+            } else {
+                return { percentage: score, level: 'strong', text: 'Strong' };
+            }
+        }
+
+        function validatePassword(password) {
+            return password.length >= 8 &&
+                   /[a-z]/.test(password) &&
+                   /[A-Z]/.test(password) &&
+                   /[0-9]/.test(password);
+        }
+
+        function logout() {
+            fetch('/logout', { method: 'POST' })
+                .then(res => res.json())
+                .then(data => window.location.href = data.redirect)
+                .catch(() => window.location.href = '/');
+        }
+    </script>
+</body>
+
+</html>

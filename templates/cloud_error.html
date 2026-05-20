@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cloud Connection Error</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background-color: #141414;
+            color: #ffffff;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            margin: 0;
+        }
+        .container {
+            text-align: center;
+            background-color: #1f1f1f;
+            padding: 40px;
+            border-radius: 8px;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.3);
+            max-width: 500px;
+        }
+        h1 {
+            color: #e50914;
+            margin-bottom: 20px;
+        }
+        .error-icon {
+            font-size: 64px;
+            color: #e50914;
+            margin-bottom: 20px;
+        }
+        p {
+            font-size: 18px;
+            margin-bottom: 10px;
+        }
+        .error-details {
+            background-color: #2a2a2a;
+            padding: 15px;
+            border-radius: 4px;
+            margin: 20px 0;
+            color: #ff6b6b;
+            font-family: monospace;
+            font-size: 14px;
+            word-break: break-word;
+        }
+        .btn {
+            display: inline-block;
+            padding: 12px 30px;
+            background-color: #e50914;
+            color: white;
+            text-decoration: none;
+            border-radius: 4px;
+            margin-top: 20px;
+            transition: background-color 0.3s;
+        }
+        .btn:hover {
+            background-color: #b20710;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="error-icon">✗</div>
+        <h1>Connection Failed</h1>
+        <p>We couldn't connect your cloud storage account.</p>
+        
+        {% if error %}
+        <div class="error-details">
+            {{ error }}
+        </div>
+        {% endif %}
+        
+        <p>Please try again or contact support if the problem persists.</p>
+        
+        <a href="/user_dash" class="btn">Return to Dashboard</a>
+        
+        <script>
+            // Auto-close window after 5 seconds if opened as popup
+            if (window.opener) {
+                setTimeout(function() {
+                    window.opener.postMessage({type: 'cloud_error', error: '{{ error }}'}, '*');
+                    window.close();
+                }, 3000);
+            }
+        </script>
+    </div>
+</body>
+</html>

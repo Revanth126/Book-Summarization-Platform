@@ -1,0 +1,2754 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>User Dashboard - AI Summarizer</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/accessibility.css') }}">
+    <meta name="csrf-token" content="{{ csrf_token() }}">
+</head>
+
+<body>
+    <!-- Skip to Content Link for Screen Readers -->
+    <a href="#main-content" class="skip-to-content">Skip to main content</a>
+
+    <!-- Accessibility Panel -->
+    <div class="accessibility-panel" role="dialog" aria-labelledby="accessibility-panel-title" aria-hidden="true">
+        <div class="accessibility-panel-header">
+            <h2 id="accessibility-panel-title" class="accessibility-panel-title">Accessibility Settings</h2>
+            <button class="accessibility-panel-close" aria-label="Close accessibility panel">&times;</button>
+        </div>
+
+        <div class="accessibility-option">
+            <label class="accessibility-option-label" id="font-size-label">Font Size</label>
+            <div class="accessibility-button-group" role="group" aria-labelledby="font-size-label">
+                <button class="accessibility-btn" data-font-size="small" aria-label="Small font size">Small</button>
+                <button class="accessibility-btn active" data-font-size="medium"
+                    aria-label="Medium font size (current)">Medium</button>
+                <button class="accessibility-btn" data-font-size="large" aria-label="Large font size">Large</button>
+            </div>
+        </div>
+
+        <div class="accessibility-option">
+            <label class="accessibility-toggle" for="highContrastToggle">
+                <span class="accessibility-toggle-label">High Contrast Mode</span>
+                <input type="checkbox" id="highContrastToggle" aria-label="Toggle high contrast mode">
+                <span class="accessibility-toggle-switch" aria-hidden="true"></span>
+            </label>
+        </div>
+
+        <div class="accessibility-option">
+            <p style="color: #999; font-size: 13px; margin: 0;">
+                <strong>Keyboard Shortcuts:</strong><br>
+                Press <kbd>?</kbd> to view all shortcuts<br>
+                Press <kbd>Alt+A</kbd> to toggle this panel
+            </p>
+        </div>
+    </div>
+
+    <!-- Mobile Hamburger Button (Task 10.1 - Requirement 9.3) -->
+    <button class="mobile-hamburger-btn" id="mobileHamburger" aria-label="Toggle sidebar menu" aria-expanded="false">
+        <span class="hamburger-icon">
+            <span></span>
+            <span></span>
+            <span></span>
+        </span>
+    </button>
+
+    <!-- Two-column layout: sidebar + chat area -->
+    <div id="app-layout" style="display: flex; height: 100vh; overflow: hidden;">
+
+    <!-- Sidebar -->
+    <aside id="sidebar" class="chatgpt-sidebar" role="navigation" aria-label="Main navigation sidebar">
+        <div class="sidebar-header">
+            <button class="new-book-btn" onclick="startNewChat()" aria-label="Start new chat">
+                <span class="btn-icon">+</span>
+                <span class="btn-text">New Chat</span>
+            </button>
+            <button class="sidebar-toggle" id="sidebarToggle" aria-label="Toggle sidebar" aria-expanded="true">
+                <span class="hamburger-icon">
+                    <span></span>
+                    <span></span>
+                    <span></span>
+                </span>
+            </button>
+        </div>
+        
+        <div class="sidebar-content">
+            <section class="sidebar-section">
+                <h3 class="sidebar-section-title">Chat History</h3>
+                <div id="chat-history-list">
+                    <!-- Today -->
+                    <div class="history-group" id="history-today" style="display: none;">
+                        <h4 class="history-group-title">Today</h4>
+                        <ul class="sidebar-list" role="list"></ul>
+                    </div>
+                    <!-- Yesterday -->
+                    <div class="history-group" id="history-yesterday" style="display: none;">
+                        <h4 class="history-group-title">Yesterday</h4>
+                        <ul class="sidebar-list" role="list"></ul>
+                    </div>
+                    <!-- Previous 7 Days -->
+                    <div class="history-group" id="history-week" style="display: none;">
+                        <h4 class="history-group-title">Previous 7 Days</h4>
+                        <ul class="sidebar-list" role="list"></ul>
+                    </div>
+                    <!-- Older -->
+                    <div class="history-group" id="history-older" style="display: none;">
+                        <h4 class="history-group-title">Older</h4>
+                        <ul class="sidebar-list" role="list"></ul>
+                    </div>
+                    <!-- Placeholder when no conversations -->
+                    <div class="history-placeholder" id="history-placeholder">
+                        <p class="sidebar-text-muted">No conversations yet</p>
+                    </div>
+                </div>
+            </section>
+        </div>
+        
+        <div class="sidebar-footer">
+            <section class="sidebar-section sidebar-session">
+                <h3 class="sidebar-section-title">Account</h3>
+                <ul class="sidebar-list" role="list">
+                    <li role="listitem">
+                        <a href="/profile" class="sidebar-item" aria-label="View profile">
+                            <span class="sidebar-item-icon">👤</span>
+                            <span class="sidebar-item-text">My Profile</span>
+                        </a>
+                    </li>
+                    <li role="listitem">
+                        <button class="sidebar-item" onclick="openSettings()" aria-label="Open settings">
+                            <span class="sidebar-item-icon">⚙️</span>
+                            <span class="sidebar-item-text">Settings</span>
+                        </button>
+                    </li>
+                    <li role="listitem">
+                        <button class="sidebar-item" onclick="logout()" aria-label="Sign out">
+                            <span class="sidebar-item-icon">🚪</span>
+                            <span class="sidebar-item-text">Sign Out</span>
+                        </button>
+                    </li>
+                </ul>
+            </section>
+        </div>
+    </aside><!-- end #sidebar -->
+
+    <!-- Mobile Menu Overlay -->
+    <div class="mobile-overlay" id="mobileOverlay"></div>
+
+    <!-- Chat Area -->
+    <div id="chat-area" style="flex: 1; display: flex; flex-direction: column; overflow: hidden; background: #141414; min-width: 0;">
+        <!-- Chat Content wrapper -->
+        <div id="chat-content" style="flex: 1; display: flex; flex-direction: column; overflow-y: auto; padding: 0 16px; width: 100%;">
+        
+        
+        <!-- Contextual Actions Bar (Task 8 - Requirement 8.5) -->
+        <div id="contextual-actions-bar" class="contextual-actions-bar hidden">
+            <div class="actions-bar-content">
+                <!-- Export Actions -->
+                <div class="action-group">
+                    <span class="action-group-label">Export:</span>
+                    <button class="btn-action" onclick="exportSummary('pdf')"
+                            data-tooltip="Export as PDF" data-tooltip-position="bottom"
+                            aria-label="Export as PDF">
+                        📄 PDF
+                    </button>
+                    <button class="btn-action" onclick="exportSummary('docx')"
+                            data-tooltip="Export as Word document" data-tooltip-position="bottom"
+                            aria-label="Export as DOCX">
+                        📝 DOCX
+                    </button>
+                    <button class="btn-action" onclick="exportSummary('txt')"
+                            data-tooltip="Export as plain text" data-tooltip-position="bottom"
+                            aria-label="Export as TXT">
+                        📋 TXT
+                    </button>
+                    <button class="btn-action" onclick="exportSummary('md')"
+                            data-tooltip="Export as Markdown" data-tooltip-position="bottom"
+                            aria-label="Export as MD">
+                        📑 MD
+                    </button>
+                </div>
+                
+                <!-- Quiz Action -->
+                <div class="action-group">
+                    <button class="btn-action btn-action-primary" onclick="showQuizConfigModal()"
+                            data-tooltip="Generate a quiz from this summary" data-tooltip-position="bottom"
+                            aria-label="Generate Quiz">
+                        🎯 Generate Quiz
+                    </button>
+                </div>
+                
+                <!-- Mindmap Action -->
+                <div class="action-group">
+                    <button class="btn-action btn-action-primary" onclick="toggleMindmap()"
+                            data-tooltip="Show/hide interactive mindmap" data-tooltip-position="bottom"
+                            aria-label="Toggle Mindmap">
+                        🧠 Mindmap
+                    </button>
+                </div>
+                
+                <!-- Cloud Save Action -->
+                <div class="action-group">
+                    <button class="btn-action" onclick="showSaveToCloudModal()"
+                            data-tooltip="Save to cloud storage" data-tooltip-position="bottom"
+                            aria-label="Save to Cloud">
+                        ☁️ Cloud
+                    </button>
+                </div>
+            </div>
+        </div>
+        
+        <div id="main-content" role="main">
+            <!-- Summarizer Section -->
+            <section class="content-section" id="summarizer" aria-labelledby="summarizer-title">
+                <div class="summarizer-section">
+                    <div class="summarizer-header">
+                        <h2 id="summarizer-title" class="summarizer-title">✍️ AI Text Summarizer</h2>
+                        <div id="bookSelectionStatus" class="book-selection-status" role="status" aria-live="polite">
+                            <!-- Selection status will be shown here -->
+                        </div>
+                    </div>
+
+                    <div id="summaryStatus" class="status-message hidden" role="status" aria-live="polite"></div>
+
+                    <div id="summaryContainer" class="summary-container hidden">
+                        <div class="summary-header">
+                            <h3 class="summary-title">📄 Summary Result</h3>
+                            <div class="summary-actions">
+                                <!-- Favorite Button - US-007 -->
+                                <button id="favoriteSummaryBtn" class="btn-icon" onclick="toggleFavorite()"
+                                        data-tooltip="Add to favorites" data-tooltip-position="bottom"
+                                        aria-label="Toggle favorite">
+                                    <span id="favoriteIcon">☆</span>
+                                </button>
+                            </div>
+                        </div>
+                        <div id="summary" class="summary-content"></div>
+                        <!-- Word Count Display - US-006 -->
+                        <div id="summaryWordCount" class="summary-word-count">
+                            Word count: <span id="summaryWords">0</span> words
+                        </div>
+
+                        <!-- Summary History Section - US-004 -->
+                        <div class="summary-history-section">
+                            <div class="history-header">
+                                <h4 class="history-title">📜 Summary History</h4>
+                                <button class="btn-toggle-history" onclick="toggleSummaryHistory()"
+                                        aria-label="Toggle summary history">
+                                    <span id="historyToggleIcon">▼</span>
+                                </button>
+                            </div>
+                            <div id="summaryHistory" class="summary-history hidden">
+                                <!-- Summary history will be loaded here -->
+                            </div>
+                        </div>
+                    </div>
+
+                    <div id="summarySkeletonLoader" class="summary-container hidden">
+                        <div class="summary-header">
+                            <h3 class="summary-title">📄 Summary Result</h3>
+                        </div>
+                        <div class="skeleton-summary">
+                            <div class="skeleton skeleton-summary-line"></div>
+                            <div class="skeleton skeleton-summary-line"></div>
+                            <div class="skeleton skeleton-summary-line"></div>
+                            <div class="skeleton skeleton-summary-line"></div>
+                            <div class="skeleton skeleton-summary-line"></div>
+                            <div class="skeleton skeleton-summary-line"></div>
+                        </div>
+                    </div>
+
+                    <div id="mindmapContainer" class="mindmap-container hidden">
+                        <div class="mindmap-header">
+                            <h3 class="mindmap-title">🧠 Interactive Mindmap <span class="help-icon"
+                                    data-tooltip="Mindmaps visualize key concepts and their relationships. Click nodes to expand/collapse, use controls to customize appearance."
+                                    data-tooltip-position="right">?</span></h3>
+                            <div class="mindmap-controls">
+                                <select id="colorSchemeSelector" class="color-scheme-selector"
+                                    onchange="changeColorScheme()" data-tooltip="Choose a color scheme for your mindmap"
+                                    data-tooltip-position="bottom">
+                                    <option value="netflix">🎬 Netflix</option>
+                                    <option value="ocean">🌊 Ocean</option>
+                                    <option value="forest">🌲 Forest</option>
+                                    <option value="sunset">🌅 Sunset</option>
+                                    <option value="monochrome">⚫ Monochrome</option>
+                                </select>
+                                <select id="layoutSelector" class="layout-selector" onchange="changeLayout()"
+                                    data-tooltip="Select how nodes are arranged in the mindmap"
+                                    data-tooltip-position="bottom">
+                                    <option value="radial">🔘 Radial</option>
+                                    <option value="tree-vertical">⬇️ Tree (Vertical)</option>
+                                    <option value="tree-horizontal">➡️ Tree (Horizontal)</option>
+                                    <option value="force-directed">⚡ Force-Directed</option>
+                                    <option value="circular">⭕ Circular</option>
+                                </select>
+                                <button class="btn-mindmap" onclick="resetMindmap()"
+                                    data-tooltip="Reset zoom and position to default view"
+                                    data-tooltip-position="bottom">🔄 Reset View</button>
+                                <button class="btn-mindmap" onclick="expandAll()"
+                                    data-tooltip="Expand all collapsed nodes" data-tooltip-position="bottom">➕ Expand
+                                    All</button>
+                                <button class="btn-mindmap" onclick="collapseAll()"
+                                    data-tooltip="Collapse all nodes except root" data-tooltip-position="bottom">➖
+                                    Collapse All</button>
+                                <button class="btn-mindmap" onclick="showExportMindmapModal()"
+                                    data-tooltip="Export mindmap as image (PNG, SVG, or JPEG)"
+                                    data-tooltip-position="bottom">💾 Export</button>
+                                <button class="btn-mindmap" onclick="showShareMindmapModal()"
+                                    data-tooltip="Generate a shareable link for this mindmap"
+                                    data-tooltip-position="bottom">🔗 Share</button>
+                                <button class="btn-mindmap" id="mindmap-edit-btn"
+                                    data-tooltip="Enable editing mode to modify nodes" data-tooltip-position="bottom">✏️
+                                    Edit</button>
+                                <button class="btn-mindmap" id="mindmap-add-node-btn"
+                                    data-tooltip="Add a child node to the selected node" data-tooltip-position="bottom"
+                                    disabled>➕ Add Node</button>
+                                <button class="btn-mindmap" id="mindmap-delete-node-btn"
+                                    data-tooltip="Delete the selected node" data-tooltip-position="bottom" disabled>🗑️
+                                    Delete</button>
+                                <button class="btn-mindmap" id="mindmap-undo-btn"
+                                    data-tooltip="Undo the last edit action" data-tooltip-position="bottom" disabled>↶
+                                    Undo</button>
+                                <button class="btn-mindmap" id="mindmap-redo-btn"
+                                    data-tooltip="Redo the last undone action" data-tooltip-position="bottom" disabled>↷
+                                    Redo</button>
+                                <button class="btn-mindmap" id="mindmap-save-btn" data-tooltip="Save your mindmap edits"
+                                    data-tooltip-position="bottom" disabled>💾 Save</button>
+                            </div>
+                        </div>
+                        <div id="mindmapCanvas"></div>
+
+                        <!-- Feature Help for Mindmap -->
+                        <div class="feature-help">
+                            <div class="feature-help-title">
+                                <span class="help-icon">?</span>
+                                How to use the Mindmap
+                            </div>
+                            <div class="feature-help-content">
+                                <ul>
+                                    <li><strong>Click nodes</strong> to expand or collapse child concepts</li>
+                                    <li><strong>Change layouts</strong> to view relationships in different ways</li>
+                                    <li><strong>Customize colors</strong> to match your preference or improve
+                                        readability</li>
+                                    <li><strong>Edit mode</strong> lets you modify node text, add/delete nodes, and
+                                        rearrange the structure</li>
+                                    <li><strong>Export</strong> as PNG, SVG, or JPEG to use in presentations or
+                                        documents</li>
+                                    <li><strong>Share</strong> to generate a link others can view (no account needed)
+                                    </li>
+                                </ul>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div id="mindmapSkeletonLoader" class="mindmap-container hidden">
+                        <div class="mindmap-header">
+                            <h3 class="mindmap-title">🧠 Interactive Mindmap</h3>
+                        </div>
+                        <div class="skeleton-mindmap">
+                            <div class="skeleton-mindmap-content">
+                                <div class="skeleton-mindmap-icon">🧠</div>
+                                <div class="skeleton-mindmap-text">Generating mindmap...</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </div><!-- end #main-content -->
+        </div><!-- end #chat-content -->
+        
+        <!-- Input Bar (Task 6.1 - Requirements 3.1, 3.3, 3.4, 4.1) -->
+        <!-- Fixed at the bottom of #chat-area -->
+        <div id="input-bar" class="input-bar-container">
+            <!-- File Chips Container (above textarea) -->
+            <div id="file-chips-container" class="file-chips-container" aria-live="polite" aria-atomic="false">
+                <!-- File chips will be dynamically added here -->
+            </div>
+
+            <!-- Input Bar Wrapper -->
+            <div class="input-bar-wrapper">
+                <!-- Attach File Button (left) -->
+                <input type="file" id="attach-file-input" class="file-input-hidden" 
+                       accept=".txt,.pdf,.docx,.rtf,.jpg,.jpeg,.png,.gif" 
+                       multiple
+                       aria-label="Select files to attach" />
+                <button class="attach-file-btn" 
+                        id="attach-file-btn"
+                        type="button"
+                        tabindex="0"
+                        aria-label="Attach files"
+                        data-tooltip="Attach files" 
+                        data-tooltip-position="top">
+                    📎
+                </button>
+
+                <!-- Textarea (center) -->
+                <textarea 
+                    id="chat-input" 
+                    class="chat-input-textarea"
+                    placeholder="Type a message..."
+                    rows="1"
+                    tabindex="0"
+                    aria-label="Message input"
+                    aria-describedby="inputHelp"
+                ></textarea>
+
+                <!-- Send Button (right) -->
+                <button 
+                    id="send-btn" 
+                    class="send-btn" 
+                    type="button"
+                    tabindex="0"
+                    disabled
+                    aria-label="Send message"
+                    data-tooltip="Send message (Enter)" 
+                    data-tooltip-position="top">
+                    ➤
+                </button>
+            </div>
+
+            <!-- Accessibility Help Text -->
+            <div id="inputHelp" class="sr-only">
+                Type your message. Press Enter to send, Shift+Enter for new line.
+            </div>
+        </div>
+    </div><!-- end #chat-area -->
+    </div><!-- end #app-layout -->
+
+    <!-- Mindmap Export Modal -->
+    <div id="exportMindmapModal" class="modal hidden">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>Export Mindmap</h2>
+                <button class="modal-close" onclick="closeExportMindmapModal()">&times;</button>
+            </div>
+            <div class="modal-body">
+                <p>Choose the format for exporting your mindmap:</p>
+                <div class="export-format-options">
+                    <label class="export-format-option">
+                        <input type="radio" name="exportFormat" value="svg" checked>
+                        <span class="format-label">
+                            <strong>SVG</strong>
+                            <small>Vector format, scalable, preserves quality</small>
+                        </span>
+                    </label>
+                    <label class="export-format-option">
+                        <input type="radio" name="exportFormat" value="png">
+                        <span class="format-label">
+                            <strong>PNG</strong>
+                            <small>High resolution (300 DPI), good for documents</small>
+                        </span>
+                    </label>
+                    <label class="export-format-option">
+                        <input type="radio" name="exportFormat" value="jpeg">
+                        <span class="format-label">
+                            <strong>JPEG</strong>
+                            <small>Compressed format, smaller file size</small>
+                        </span>
+                    </label>
+                </div>
+                <div id="exportMindmapStatus" class="status-message hidden"></div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn-secondary" onclick="closeExportMindmapModal()">Cancel</button>
+                <button class="btn-primary" onclick="exportMindmap()">Export</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Mindmap Share Modal -->
+    <div id="shareMindmapModal" class="modal hidden">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>Share Mindmap</h2>
+                <button class="modal-close" onclick="closeShareMindmapModal()">&times;</button>
+            </div>
+            <div class="modal-body">
+                <p>Generate a shareable link for your mindmap:</p>
+
+                <div class="share-options">
+                    <div class="share-option-group">
+                        <label><strong>Link Type:</strong></label>
+                        <div class="radio-group">
+                            <label class="radio-option">
+                                <input type="radio" name="shareType" value="public" checked>
+                                <span>🌐 Public (anyone with link can view)</span>
+                            </label>
+                            <label class="radio-option">
+                                <input type="radio" name="shareType" value="private">
+                                <span>🔒 Private (requires login)</span>
+                            </label>
+                        </div>
+                    </div>
+
+                    <div class="share-option-group">
+                        <label><strong>Link Expiration:</strong></label>
+                        <select id="shareExpiration" class="form-control">
+                            <option value="1d">1 Day</option>
+                            <option value="7d" selected>7 Days</option>
+                            <option value="30d">30 Days</option>
+                            <option value="never">Never</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div id="shareResult" class="share-result hidden">
+                    <div class="share-url-container">
+                        <input type="text" id="shareUrl" class="share-url-input" readonly>
+                        <button class="btn-copy" onclick="copyShareUrl()">📋 Copy</button>
+                    </div>
+                    <p class="share-success">✅ Share link created successfully!</p>
+                </div>
+
+                <div id="shareMindmapStatus" class="status-message hidden"></div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn-secondary" onclick="closeShareMindmapModal()">Close</button>
+                <button id="generateShareBtn" class="btn-primary" onclick="generateShareLink()">Generate Link</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Quiz Configuration Modal - US-036 -->
+    <div id="quizConfigModal" class="modal hidden">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>Configure Quiz</h2>
+                <button class="modal-close" onclick="closeQuizConfigModal()">&times;</button>
+            </div>
+            <div class="modal-body">
+                <p>Customize your quiz settings:</p>
+
+                <div class="quiz-config-options">
+                    <div class="config-option">
+                        <label for="quizQuestions"><strong>Number of Questions:</strong></label>
+                        <select id="quizQuestions" class="form-control">
+                            <option value="5">5 Questions</option>
+                            <option value="10" selected>10 Questions</option>
+                            <option value="15">15 Questions</option>
+                            <option value="20">20 Questions</option>
+                        </select>
+                    </div>
+
+                    <div class="config-option">
+                        <label for="quizDifficulty"><strong>Difficulty:</strong></label>
+                        <select id="quizDifficulty" class="form-control">
+                            <option value="easy">Easy</option>
+                            <option value="medium" selected>Medium</option>
+                            <option value="hard">Hard</option>
+                        </select>
+                    </div>
+
+                    <div class="config-option">
+                        <label><strong>Question Types:</strong></label>
+                        <div class="checkbox-group">
+                            <label class="checkbox-option">
+                                <input type="checkbox" name="questionType" value="multiple_choice" checked>
+                                <span>Multiple Choice</span>
+                            </label>
+                            <label class="checkbox-option">
+                                <input type="checkbox" name="questionType" value="true_false">
+                                <span>True/False</span>
+                            </label>
+                            <label class="checkbox-option">
+                                <input type="checkbox" name="questionType" value="fill_blank">
+                                <span>Fill in the Blank</span>
+                            </label>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="quizConfigStatus" class="status-message hidden"></div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn-secondary" onclick="closeQuizConfigModal()">Cancel</button>
+                <button class="btn-primary" onclick="generateQuiz()">Generate Quiz</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Edit Book Title Modal - US-001 -->
+    <div id="editBookModal" class="modal hidden">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>Edit Book Title</h2>
+                <button class="modal-close" onclick="closeEditBookModal()">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="form-field">
+                    <label for="editBookTitle">Book Title:</label>
+                    <input type="text" id="editBookTitle" class="form-input" 
+                           placeholder="Enter new book title">
+                </div>
+                <div class="form-field">
+                    <label for="editBookCategory">Category:</label>
+                    <select id="editBookCategory" class="form-input">
+                        <option value="">No category</option>
+                        <option value="Fiction">Fiction</option>
+                        <option value="Non-Fiction">Non-Fiction</option>
+                        <option value="Academic">Academic</option>
+                        <option value="Business">Business</option>
+                        <option value="Technical">Technical</option>
+                        <option value="Other">Other</option>
+                    </select>
+                </div>
+                <div class="form-field">
+                    <label for="editBookTags">Tags (comma-separated):</label>
+                    <input type="text" id="editBookTags" class="form-input" 
+                           placeholder="e.g., machine learning, python">
+                </div>
+                <div id="editBookStatus" class="status-message hidden"></div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn-secondary" onclick="closeEditBookModal()">Cancel</button>
+                <button class="btn-primary" onclick="saveBookEdit()">Save Changes</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Save to Cloud Modal - US-046 -->
+    <div id="saveToCloudModal" class="modal hidden">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>Save to Cloud Storage</h2>
+                <button class="modal-close" onclick="closeSaveToCloudModal()">&times;</button>
+            </div>
+            <div class="modal-body">
+                <p>Choose where to save your summary:</p>
+
+                <div class="cloud-service-options">
+                    <label class="cloud-service-option">
+                        <input type="radio" name="cloudService" value="google_drive" checked>
+                        <span class="service-label">
+                            <span class="service-icon">📁</span>
+                            <strong>Google Drive</strong>
+                        </span>
+                    </label>
+                    <label class="cloud-service-option">
+                        <input type="radio" name="cloudService" value="dropbox">
+                        <span class="service-label">
+                            <span class="service-icon">📦</span>
+                            <strong>Dropbox</strong>
+                        </span>
+                    </label>
+                    <label class="cloud-service-option">
+                        <input type="radio" name="cloudService" value="onedrive">
+                        <span class="service-label">
+                            <span class="service-icon">☁️</span>
+                            <strong>OneDrive</strong>
+                        </span>
+                    </label>
+                </div>
+
+                <div class="form-field">
+                    <label for="cloudFormat">File Format:</label>
+                    <select id="cloudFormat" class="form-control">
+                        <option value="pdf">PDF</option>
+                        <option value="docx">Word Document (DOCX)</option>
+                        <option value="txt">Plain Text (TXT)</option>
+                        <option value="md">Markdown (MD)</option>
+                    </select>
+                </div>
+
+                <div id="saveToCloudStatus" class="status-message hidden"></div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn-secondary" onclick="closeSaveToCloudModal()">Cancel</button>
+                <button class="btn-primary" onclick="saveToCloud()">Save to Cloud</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Cloud File Picker Modal - US-047 -->
+    <div id="cloudPickerModal" class="modal hidden">
+        <div class="modal-content modal-large">
+            <div class="modal-header">
+                <h2>Import from <span id="cloudServiceName"></span></h2>
+                <button class="modal-close" onclick="closeCloudPickerModal()">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div id="cloudFileList" class="cloud-file-list">
+                    <!-- Cloud files will be loaded here -->
+                </div>
+                <div id="cloudPickerStatus" class="status-message hidden"></div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn-secondary" onclick="closeCloudPickerModal()">Cancel</button>
+            </div>
+        </div>
+    </div>
+                        <label for="colorNodeStroke">Node Stroke:</label>
+                        <input type="color" id="colorNodeStroke" value="#ffffff">
+                    </div>
+                    <div class="color-picker-item">
+                        <label for="colorText">Text:</label>
+                        <input type="color" id="colorText" value="#ffffff">
+                    </div>
+                    <div class="color-picker-item">
+                        <label for="colorTextStroke">Text Stroke:</label>
+                        <input type="color" id="colorTextStroke" value="#141414">
+                    </div>
+                </div>
+
+                <div class="color-preview">
+                    <h4>Preview:</h4>
+                    <div id="colorPreview" class="color-preview-box">
+                        <svg width="200" height="100">
+                            <circle cx="100" cy="50" r="20" id="previewNode" fill="#e50914" stroke="#ffffff"
+                                stroke-width="2" />
+                            <text x="100" y="55" id="previewText" fill="#ffffff" text-anchor="middle"
+                                font-size="12">Sample</text>
+                        </svg>
+                    </div>
+                </div>
+
+                <div id="customColorStatus" class="status-message hidden"></div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn-secondary" onclick="closeCustomColorModal()">Cancel</button>
+                <button class="btn-primary" onclick="saveCustomColors()">Apply Custom Colors</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://d3js.org/d3.v7.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <script src="{{ url_for('static', filename='js/utils.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/api.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/layoutManager.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/unifiedInput.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/fileChips.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/chatHistory.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/mobile-menu.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/sidebar.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/chatInput.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/summarizationFlow.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/tictactoe.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/titleModal.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/keyboard-shortcuts.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/theme-toggle.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/mindmap-layouts.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/mindmap-editor.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/mindmap-enhanced.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/accessibility.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/tablet-responsive.js') }}"></script>
+    <script>
+        // csrfToken is declared as `let` in utils.js — assign here without re-declaring
+        csrfToken = document.querySelector('meta[name="csrf-token"]').getAttribute('content');
+        var selectedBookId = null;
+        let books = [];
+        let mindmapData = null;
+        let svg = null;
+        let root = null;
+        let layoutManager = new MindmapLayoutManager();
+        let mindmapEditor = null; // Will be initialized when mindmap is rendered
+        let enhancedMindmap = null; // Enhanced mindmap visualization
+        let currentLayout = 'radial';
+        let currentColorScheme = null;
+        var currentSummaryId = null; // Track current summary ID for editor
+
+        // Utility functions
+        function showMessage(elementId, message, type = 'info', show = true) {
+            const element = document.getElementById(elementId);
+            if (!element) return;
+            if (show && message) {
+                element.textContent = message;
+                element.className = `status-message status-${type}`;
+                element.classList.remove('hidden');
+            } else {
+                element.classList.add('hidden');
+            }
+        }
+
+        function showElement(elementId, show = true) {
+            const element = document.getElementById(elementId);
+            if (!element) return;
+            if (show) {
+                element.classList.remove('hidden');
+            } else {
+                element.classList.add('hidden');
+            }
+        }
+
+        // Load books from server
+        function loadBooks() {
+            // Show skeleton loader
+            showElement('booksSkeletonLoader', true);
+            showElement('booksList', false);
+            showElement('emptyBooksState', false);
+
+            fetch('/get_user_books')
+                .then(res => res.json())
+                .then(data => {
+                    books = data.books || [];
+
+                    // Hide skeleton loader
+                    showElement('booksSkeletonLoader', false);
+                    showElement('booksList', true);
+
+                    renderBooks();
+                    updateBookSelectionStatus();
+                    
+                    // Refresh sidebar tags
+                    if (window.Sidebar && typeof window.Sidebar.refresh === 'function') {
+                        window.Sidebar.refresh();
+                    }
+                })
+                .catch(() => {
+                    // Hide skeleton loader on error
+                    showElement('booksSkeletonLoader', false);
+                    showElement('booksList', true);
+                    showMessage('bookStatus', 'Failed to load books', 'error');
+                });
+        }
+
+        // Render books in Netflix-style grid
+        function renderBooks() {
+            const booksList = document.getElementById('booksList');
+            const emptyState = document.getElementById('emptyBooksState');
+
+            // Apply filters
+            let filteredBooks = filterAndSortBooks();
+
+            if (filteredBooks.length === 0) {
+                booksList.innerHTML = '';
+                showElement('emptyBooksState', true);
+            } else {
+                showElement('emptyBooksState', false);
+                booksList.innerHTML = filteredBooks.map(book => {
+                    const categoryBadge = book.category ? 
+                        `<span class="category-badge category-${book.category.toLowerCase().replace(/\s+/g, '-')}">${book.category}</span>` : '';
+                    
+                    const tags = book.tags ? book.tags.split(',').map(tag => 
+                        `<span class="tag-chip">${tag.trim()}</span>`
+                    ).join('') : '';
+
+                    return `
+                    <div class="book-card ${selectedBookId === book.book_id ? 'selected' : ''}" 
+                         onclick="selectBook(${book.book_id}, '${book.book_title.replace(/'/g, "\\'")}')">
+                        <div class="book-cover">
+                            <div class="book-icon">📖</div>
+                            ${selectedBookId === book.book_id ? '<div class="selected-indicator">✓</div>' : ''}
+                            ${categoryBadge}
+                        </div>
+                        <div class="book-actions">
+                            <button class="btn-edit" onclick="editBook(event, ${book.book_id})" 
+                                    title="Edit book" aria-label="Edit book">✏️</button>
+                            <button class="btn-delete" onclick="deleteBook(event, ${book.book_id}, '${book.book_title.replace(/'/g, "\\'")}')">🗑️</button>
+                        </div>
+                        <div class="book-info">
+                            <div class="book-title">${book.book_title}</div>
+                            ${tags ? `<div class="book-tags">${tags}</div>` : ''}
+                            <div class="book-meta">Click to select</div>
+                        </div>
+                    </div>
+                `;
+                }).join('');
+            }
+        }
+
+        // Filter and sort books - US-003
+        function filterAndSortBooks() {
+            let filtered = [...books];
+
+            // Search filter
+            const searchTerm = document.getElementById('bookSearch')?.value.toLowerCase() || '';
+            if (searchTerm) {
+                filtered = filtered.filter(book => 
+                    book.book_title.toLowerCase().includes(searchTerm)
+                );
+            }
+
+            // Category filter
+            const categoryFilter = document.getElementById('categoryFilter')?.value || '';
+            if (categoryFilter) {
+                filtered = filtered.filter(book => book.category === categoryFilter);
+            }
+
+            // Sort
+            const sortBy = document.getElementById('sortBooks')?.value || 'date-desc';
+            filtered.sort((a, b) => {
+                switch(sortBy) {
+                    case 'date-asc':
+                        return a.book_id - b.book_id;
+                    case 'date-desc':
+                        return b.book_id - a.book_id;
+                    case 'title-asc':
+                        return a.book_title.localeCompare(b.book_title);
+                    case 'title-desc':
+                        return b.book_title.localeCompare(a.book_title);
+                    case 'summaries':
+                        return (b.summary_count || 0) - (a.summary_count || 0);
+                    default:
+                        return 0;
+                }
+            });
+
+            return filtered;
+        }
+
+        // Update book selection status
+        function updateBookSelectionStatus() {
+            const statusDiv = document.getElementById('bookSelectionStatus');
+
+            if (!selectedBookId) {
+                statusDiv.innerHTML = '<div class="book-not-selected">⚠️ <strong>No book selected!</strong> Please select a book from your library above.</div>';
+            } else {
+                const selectedBook = books.find(b => b.book_id === selectedBookId);
+                statusDiv.innerHTML = `<div class="book-selected">✅ <strong>Selected:</strong> ${selectedBook ? selectedBook.book_title : 'Unknown'}</div>`;
+            }
+        }
+
+        // Select a book
+        function selectBook(bookId, bookTitle) {
+            selectedBookId = bookId;
+            window.selectedBookId = bookId;
+            renderBooks();
+            updateBookSelectionStatus();
+
+            // Show success message
+            showMessage('bookStatus', `✓ Selected: ${bookTitle}`, 'success');
+            setTimeout(() => showMessage('bookStatus', '', 'info', false), 3000);
+
+            // Smooth scroll to summarizer
+            document.getElementById('summarizer').scrollIntoView({ behavior: 'smooth' });
+        }
+
+        // Add new book (legacy - form elements removed; book creation now handled by titleModal.js)
+        function addBook() {
+            const titleEl = document.getElementById('newBookTitle');
+            const categoryEl = document.getElementById('newBookCategory');
+            const tagsEl = document.getElementById('newBookTags');
+            if (!titleEl) return; // form removed in new UI
+
+            const title = titleEl.value.trim();
+            const category = categoryEl ? categoryEl.value : '';
+            const tags = tagsEl ? tagsEl.value.trim() : '';
+
+            if (!title) {
+                showMessage('bookStatus', '⚠️ Please enter a book title', 'error');
+                return;
+            }
+
+            showMessage('bookStatus', '⏳ Adding book...', 'info');
+
+            fetch('/add_book', {
+                method: 'POST',
+                headers: { 
+                    'Content-Type': 'application/json',
+                    'X-CSRFToken': csrfToken
+                },
+                credentials: 'same-origin',
+                body: JSON.stringify({ 
+                    book_title: title,
+                    category: category || null,
+                    tags: tags || null
+                })
+            })
+                .then(res => {
+                    if (res.status === 401) {
+                        showMessage('bookStatus', '⚠️ Session expired. Please log in again.', 'error');
+                        setTimeout(() => { window.location.href = '/user_login'; }, 2000);
+                        throw new Error('Authentication required');
+                    }
+                    return res.json();
+                })
+                .then(data => {
+                    if (data.error) {
+                        showMessage('bookStatus', '❌ ' + data.error, 'error');
+                    } else {
+                        showMessage('bookStatus', '✅ Book added successfully!', 'success');
+                        if (document.getElementById('newBookTitle')) document.getElementById('newBookTitle').value = '';
+                        if (document.getElementById('newBookCategory')) document.getElementById('newBookCategory').value = '';
+                        if (document.getElementById('newBookTags')) document.getElementById('newBookTags').value = '';
+                        loadBooks();
+                        setTimeout(() => showMessage('bookStatus', '', 'info', false), 3000);
+                    }
+                })
+                .catch(err => {
+                    if (err.message !== 'Authentication required')
+                        showMessage('bookStatus', '❌ Failed to add book', 'error');
+                });
+        }
+
+        // ============================================================================
+        // FILE UPLOAD FUNCTIONALITY - US-042, US-043
+        // ============================================================================
+
+        let currentFile = null;
+        let uploadAbortController = null;
+
+        // Initialize file upload functionality
+        function initFileUpload() {
+            const dropZone = document.getElementById('dropZone');
+            const fileInput = document.getElementById('fileInput');
+            const cancelUpload = document.getElementById('cancelUpload');
+
+            if (!dropZone || !fileInput || !cancelUpload) return;
+
+            // Click to browse
+            dropZone.addEventListener('click', () => {
+                fileInput.click();
+            });
+
+            // Keyboard accessibility
+            dropZone.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    fileInput.click();
+                }
+            });
+
+            // File input change
+            fileInput.addEventListener('change', (e) => {
+                if (e.target.files.length > 0) {
+                    handleFileSelect(e.target.files[0]);
+                }
+            });
+
+            // Drag and drop events
+            dropZone.addEventListener('dragover', handleDragOver);
+            dropZone.addEventListener('dragleave', handleDragLeave);
+            dropZone.addEventListener('drop', handleDrop);
+
+            // Cancel upload
+            cancelUpload.addEventListener('click', cancelFileUpload);
+        }
+
+        function handleDragOver(e) {
+            e.preventDefault();
+            e.stopPropagation();
+            e.currentTarget.classList.add('drag-over');
+        }
+
+        function handleDragLeave(e) {
+            e.preventDefault();
+            e.stopPropagation();
+            e.currentTarget.classList.remove('drag-over');
+        }
+
+        function handleDrop(e) {
+            e.preventDefault();
+            e.stopPropagation();
+            e.currentTarget.classList.remove('drag-over');
+
+            const files = e.dataTransfer.files;
+            if (files.length > 0) {
+                handleFileSelect(files[0]);
+            }
+        }
+
+        function handleFileSelect(file) {
+            // Validate file type
+            const allowedTypes = ['.txt', '.pdf', '.docx', '.rtf'];
+            const fileExt = '.' + file.name.split('.').pop().toLowerCase();
+
+            if (!allowedTypes.includes(fileExt)) {
+                showMessage('uploadStatus', `❌ Unsupported file type. Allowed: ${allowedTypes.join(', ')}`, 'error');
+                return;
+            }
+
+            // Validate file size (10MB)
+            const maxSize = 10 * 1024 * 1024;
+            if (file.size > maxSize) {
+                showMessage('uploadStatus', '❌ File too large. Maximum size: 10MB', 'error');
+                return;
+            }
+
+            currentFile = file;
+            showFilePreview(file);
+            uploadFile(file);
+        }
+
+        function showFilePreview(file) {
+            const filePreview = document.getElementById('filePreview');
+            const fileName = document.getElementById('fileName');
+            const fileSize = document.getElementById('fileSize');
+
+            fileName.textContent = file.name;
+            fileSize.textContent = formatFileSize(file.size);
+
+            filePreview.classList.remove('hidden');
+        }
+
+        function hideFilePreview() {
+            const filePreview = document.getElementById('filePreview');
+            const fileInput = document.getElementById('fileInput');
+
+            filePreview.classList.add('hidden');
+            fileInput.value = '';
+            currentFile = null;
+        }
+
+        function uploadFile(file) {
+            const formData = new FormData();
+            formData.append('file', file);
+
+            // Show progress
+            const uploadProgress = document.getElementById('uploadProgress');
+            const uploadProgressFill = document.getElementById('uploadProgressFill');
+            const uploadProgressText = document.getElementById('uploadProgressText');
+
+            uploadProgress.classList.remove('hidden');
+            uploadProgressFill.style.width = '0%';
+            uploadProgressText.textContent = 'Uploading...';
+
+            showMessage('uploadStatus', '⏳ Uploading and extracting text...', 'info');
+
+            // Create abort controller for cancellation
+            uploadAbortController = new AbortController();
+
+            // Simulate progress (since we can't track actual upload progress easily)
+            let progress = 0;
+            const progressInterval = setInterval(() => {
+                if (progress < 90) {
+                    progress += 10;
+                    uploadProgressFill.style.width = progress + '%';
+                }
+            }, 200);
+
+            fetch('/upload', {
+                method: 'POST',
+                headers: {
+                    'X-CSRFToken': csrfToken
+                },
+                credentials: 'same-origin',
+                body: formData,
+                signal: uploadAbortController.signal
+            })
+                .then(res => res.json())
+                .then(data => {
+                    clearInterval(progressInterval);
+                    uploadProgressFill.style.width = '100%';
+
+                    if (data.error) {
+                        showMessage('uploadStatus', '❌ ' + data.error, 'error');
+                        uploadProgressText.textContent = 'Upload failed';
+                    } else {
+                        showMessage('uploadStatus', '✅ File processed successfully!', 'success');
+                        uploadProgressText.textContent = 'Complete';
+
+                        // Populate text input with extracted text
+                        document.getElementById('textInput').value = data.text;
+
+                        // Update text counter
+                        updateTextCounter();
+
+                        // Hide file preview after a delay
+                        setTimeout(() => {
+                            hideFilePreview();
+                            showMessage('uploadStatus', '', 'info', false);
+                        }, 2000);
+
+                        // Scroll to text input
+                        document.getElementById('textInput').scrollIntoView({ behavior: 'smooth', block: 'center' });
+                    }
+                })
+                .catch(error => {
+                    clearInterval(progressInterval);
+
+                    if (error.name === 'AbortError') {
+                        showMessage('uploadStatus', '⚠️ Upload cancelled', 'info');
+                        uploadProgressText.textContent = 'Cancelled';
+                    } else {
+                        showMessage('uploadStatus', '❌ Upload failed', 'error');
+                        uploadProgressText.textContent = 'Failed';
+                    }
+                })
+                .finally(() => {
+                    uploadAbortController = null;
+                });
+        }
+
+        function cancelFileUpload() {
+            if (uploadAbortController) {
+                uploadAbortController.abort();
+            }
+            hideFilePreview();
+            showMessage('uploadStatus', '', 'info', false);
+        }
+
+        function formatFileSize(bytes) {
+            if (bytes === 0) return '0 Bytes';
+            const k = 1024;
+            const sizes = ['Bytes', 'KB', 'MB', 'GB'];
+            const i = Math.floor(Math.log(bytes) / Math.log(k));
+            return Math.round(bytes / Math.pow(k, i) * 100) / 100 + ' ' + sizes[i];
+        }
+
+        // ============================================================================
+        // END FILE UPLOAD FUNCTIONALITY
+        // ============================================================================
+
+        // Delete book
+        function deleteBook(event, bookId, bookTitle) {
+            // Prevent card selection when clicking delete
+            event.stopPropagation();
+
+            if (!confirm(`Are you sure you want to delete "${bookTitle}"?\n\nThis will also delete all summaries associated with this book.`)) {
+                return;
+            }
+
+            showMessage('bookStatus', '⏳ Deleting book...', 'info');
+
+            fetch(`/delete_book/${bookId}`, {
+                method: 'DELETE',
+                headers: { 'X-CSRFToken': csrfToken },
+                credentials: 'same-origin'
+            })
+                .then(res => {
+                    if (res.status === 401) {
+                        showMessage('bookStatus', '⚠️ Session expired. Please log in again.', 'error');
+                        setTimeout(() => { window.location.href = '/user_login'; }, 2000);
+                        throw new Error('Authentication required');
+                    }
+                    return res.json();
+                })
+                .then(data => {
+                    if (data.error) {
+                        showMessage('bookStatus', '❌ ' + data.error, 'error');
+                    } else {
+                        showMessage('bookStatus', '✅ Book deleted successfully!', 'success');
+
+                        // If the deleted book was selected, clear selection
+                        if (selectedBookId === bookId) {
+                            selectedBookId = null;
+                            window.selectedBookId = null;
+                            updateBookSelectionStatus();
+                        }
+
+                        loadBooks();
+                        setTimeout(() => showMessage('bookStatus', '', 'info', false), 3000);
+                    }
+                })
+                .catch(err => {
+                    if (err.message !== 'Authentication required')
+                        showMessage('bookStatus', '❌ Failed to delete book', 'error');
+                });
+        }
+
+        // Generate summary
+        function summarize() {
+            const text = document.getElementById('textInput').value.trim();
+            const summaryLength = document.querySelector('input[name="summaryLength"]:checked').value;
+
+            if (!selectedBookId) {
+                showMessage('summaryStatus', '⚠️ Please select a book first from your library above!', 'error');
+                return;
+            }
+
+            if (!text) {
+                showMessage('summaryStatus', '⚠️ Please enter some text to summarize', 'error');
+                return;
+            }
+
+            showMessage('summaryStatus', '⏳ Initializing summarization...', 'info');
+
+            // Show skeleton loaders
+            showElement('summaryContainer', false);
+            showElement('summarySkeletonLoader', true);
+            showElement('mindmapContainer', false);
+            showElement('mindmapSkeletonLoader', true);
+
+            fetch('/summarize', {
+                method: 'POST',
+                headers: { 
+                    'Content-Type': 'application/json',
+                    'X-CSRFToken': csrfToken
+                },
+                body: JSON.stringify({
+                    text: text,
+                    book_id: selectedBookId,
+                    summary_type: 'default',
+                    length_type: summaryLength
+                }),
+                credentials: 'same-origin'
+            })
+                .then(res => {
+                    if (res.status === 401) {
+                        showElement('summarySkeletonLoader', false);
+                        showElement('mindmapSkeletonLoader', false);
+                        showMessage('summaryStatus', '⚠️ Session expired. Please log in again.', 'error');
+                        setTimeout(() => { window.location.href = '/user_login'; }, 2000);
+                        throw new Error('Authentication required');
+                    }
+                    return res.json();
+                })
+                .then(data => {
+                    if (data.error) {
+                        showElement('summarySkeletonLoader', false);
+                        showElement('mindmapSkeletonLoader', false);
+                        showMessage('summaryStatus', '❌ ' + data.error, 'error');
+                    } else if (data.task_id) {
+                        // Start polling for results
+                        pollSummarizationStatus(data.task_id);
+                    } else {
+                        showElement('summarySkeletonLoader', false);
+                        showElement('mindmapSkeletonLoader', false);
+                        showMessage('summaryStatus', '❌ Unexpected response from server', 'error');
+                    }
+                })
+                .catch(err => {
+                    if (err.message !== 'Authentication required') {
+                        // Hide skeleton loaders on error
+                        showElement('summarySkeletonLoader', false);
+                        showElement('mindmapSkeletonLoader', false);
+                        showMessage('summaryStatus', '❌ Summarization request failed. Please try again.', 'error');
+                    }
+                });
+        }
+
+        // Poll for summarization status - US-013
+        function pollSummarizationStatus(taskId) {
+            const pollInterval = setInterval(() => {
+                fetch(`/summarize/status/${taskId}`)
+                    .then(res => res.json())
+                    .then(data => {
+                        if (data.error) {
+                            clearInterval(pollInterval);
+                            showElement('summarySkeletonLoader', false);
+                            showElement('mindmapSkeletonLoader', false);
+                            showMessage('summaryStatus', '❌ ' + data.error, 'error');
+                        } else if (data.status === 'completed') {
+                            clearInterval(pollInterval);
+                            
+                            // Hide skeleton loaders
+                            showElement('summarySkeletonLoader', false);
+                            showElement('mindmapSkeletonLoader', false);
+                            
+                            showMessage('summaryStatus', '✅ Summary generated successfully!', 'success');
+                            
+                            // Display summary
+                            document.getElementById('summary').textContent = data.result.summary;
+                            showElement('summaryContainer', true);
+                            
+                            // Show contextual actions bar (Task 8 - Requirement 8.5)
+                            showElement('contextual-actions-bar', true);
+
+                            // Store summary_id and update favorite status
+                            if (data.result.summary_id) {
+                                currentSummaryId = data.result.summary_id;
+                                isFavorite = data.result.is_favorite || false;
+                                document.getElementById('favoriteIcon').textContent = isFavorite ? '★' : '☆';
+                            }
+
+                            // Update word count
+                            const wordCount = data.result.summary.split(/\s+/).length;
+                            document.getElementById('summaryWords').textContent = wordCount;
+
+                            // Generate and display mindmap
+                            if (data.result.mindmap) {
+                                mindmapData = data.result.mindmap;
+                                renderMindmap(mindmapData);
+                                showElement('mindmapContainer', true);
+                            }
+
+                            // Smooth scroll to summary
+                            document.getElementById('summaryContainer').scrollIntoView({ behavior: 'smooth' });
+                            
+                        } else if (data.status === 'processing') {
+                            // Update progress message
+                            const progress = data.progress || 0;
+                            const stage = data.stage || 'Processing...';
+                            showMessage('summaryStatus', `⏳ ${stage} (${progress}%)`, 'info');
+                        } else if (data.status === 'error') {
+                            clearInterval(pollInterval);
+                            showElement('summarySkeletonLoader', false);
+                            showElement('mindmapSkeletonLoader', false);
+                            showMessage('summaryStatus', '❌ ' + data.error, 'error');
+                        } else if (data.status === 'cancelled') {
+                            clearInterval(pollInterval);
+                            showElement('summarySkeletonLoader', false);
+                            showElement('mindmapSkeletonLoader', false);
+                            showMessage('summaryStatus', '⚠️ Summarization was cancelled.', 'warning');
+                        }
+                    })
+                    .catch(() => {
+                        clearInterval(pollInterval);
+                        showElement('summarySkeletonLoader', false);
+                        showElement('mindmapSkeletonLoader', false);
+                        showMessage('summaryStatus', '❌ Connection lost while polling for summary.', 'error');
+                    });
+            }, 2000); // Poll every 2 seconds
+        }
+
+        // Enhanced Mindmap visualization functions
+        function renderMindmap(data) {
+            // Get current color scheme or use default
+            const colors = currentColorScheme ? currentColorScheme.colors : {
+                background: '#141414',
+                nodes: '#e50914',
+                nodeHover: '#f40612',
+                nodeStroke: '#ffffff',
+                text: '#ffffff',
+                textStroke: '#141414',
+                links: 'rgba(229, 9, 20, 0.4)'
+            };
+
+            // Initialize enhanced mindmap if not already done
+            if (!enhancedMindmap) {
+                enhancedMindmap = new EnhancedMindmapVisualization();
+                enhancedMindmap.init('mindmapCanvas', layoutManager, mindmapEditor);
+            }
+
+            // Initialize mindmap editor if not already done
+            if (!mindmapEditor) {
+                mindmapEditor = new MindmapEditor(layoutManager);
+                mindmapEditor.init(currentSummaryId);
+                // Update enhanced mindmap with editor reference
+                enhancedMindmap.editor = mindmapEditor;
+            }
+
+            // Render with enhanced visualization
+            enhancedMindmap.render(data, colors, currentLayout);
+
+            // Store for later use
+            mindmapData = data;
+            svg = enhancedMindmap.svg;
+            root = layoutManager.root;
+        }
+        
+        // Expose to window so summarizationFlow.js and backend progress polling can call it
+        window.renderMindmap = renderMindmap;
+
+        function resetMindmap() {
+            if (enhancedMindmap) {
+                enhancedMindmap.resetZoom();
+            } else if (mindmapData) {
+                renderMindmap(mindmapData);
+            }
+        }
+        
+        /**
+         * Toggle mindmap visibility (Task 8 - Requirement 8.5)
+         * Shows/hides the mindmap container
+         */
+        function toggleMindmap() {
+            const mindmapContainer = document.getElementById('mindmapContainer');
+            
+            if (!mindmapContainer) {
+                return;
+            }
+            
+            // If mindmap is currently hidden, show it
+            if (mindmapContainer.classList.contains('hidden')) {
+                // If mindmap data exists, just show it
+                if (mindmapData) {
+                    showElement('mindmapContainer', true);
+                    // Scroll to mindmap
+                    mindmapContainer.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                } else {
+                    // No mindmap data yet, show message
+                    alert('Mindmap is being generated. Please wait for the summary to complete.');
+                }
+            } else {
+                // Hide the mindmap
+                showElement('mindmapContainer', false);
+            }
+        }
+
+        function expandAll() {
+            if (root) {
+                root.descendants().forEach(d => {
+                    if (d._children) {
+                        d.children = d._children;
+                        d._children = null;
+                    }
+                });
+                if (enhancedMindmap && mindmapData) {
+                    enhancedMindmap.render(mindmapData, enhancedMindmap.layoutManager.colors, currentLayout);
+                } else {
+                    renderMindmap(mindmapData);
+                }
+            }
+        }
+
+        function collapseAll() {
+            if (root) {
+                root.descendants().forEach(d => {
+                    if (d.children && d.depth > 0) {
+                        d._children = d.children;
+                        d.children = null;
+                    }
+                });
+                if (enhancedMindmap && mindmapData) {
+                    enhancedMindmap.render(mindmapData, enhancedMindmap.layoutManager.colors, currentLayout);
+                } else {
+                    renderMindmap(mindmapData);
+                }
+            }
+        }
+
+        // Logout function
+        function logout() {
+            fetch('/logout', { 
+                method: 'POST',
+                headers: { 'X-CSRFToken': csrfToken },
+                credentials: 'same-origin'
+            })
+                .then(res => {
+                    if (res.status === 401) {
+                        showMessage('summaryStatus', '⚠️ Session expired. Please log in again.', 'error');
+                        setTimeout(() => { window.location.href = '/user_login'; }, 2000);
+                        throw new Error('Authentication required');
+                    }
+                    return res.json();
+                })
+                .then(data => window.location.href = data.redirect)
+                .catch(err => { if (err.message !== 'Authentication required') window.location.href = '/'; });
+        }
+
+        // Header scroll effect (header removed in new layout)
+        // window.addEventListener('scroll', ...) - no-op, header is gone
+
+        // Enter key support for inputs
+        const _newBookTitleEl = document.getElementById('newBookTitle');
+        if (_newBookTitleEl) {
+            _newBookTitleEl.addEventListener('keypress', function (e) {
+                if (e.key === 'Enter') {
+                    addBook();
+                }
+            });
+        }
+
+        // Character and word count functionality
+        function updateTextCounter() {
+            const textEl = document.getElementById('textInput');
+            if (!textEl) return;
+            const text = textEl.value;
+            const charCount = text.length;
+            const charCountNoSpaces = text.replace(/\s/g, '').length;
+            const words = text.trim().split(/\s+/).filter(word => word.length > 0);
+            const wordCount = words.length;
+            const readingTime = Math.ceil(wordCount / 200); // Average 200 words per minute
+
+            // Update counter display
+            document.getElementById('charCount').textContent = charCount;
+            document.getElementById('charCountNoSpaces').textContent = charCountNoSpaces;
+            document.getElementById('wordCount').textContent = wordCount;
+            document.getElementById('readingTime').textContent = readingTime + ' min';
+
+            // Update warning messages
+            const warningElement = document.getElementById('textWarning');
+
+            if (wordCount === 0) {
+                warningElement.classList.add('hidden');
+            } else if (wordCount < 50) {
+                warningElement.textContent = '⚠️ Text is too short. Please enter at least 50 words for better summarization.';
+                warningElement.className = 'text-warning warning-error';
+            } else if (wordCount > 10000) {
+                warningElement.textContent = '⚠️ Text is too long. Please limit to 10,000 words for optimal performance.';
+                warningElement.className = 'text-warning warning-error';
+            } else if (wordCount >= 50 && wordCount <= 500) {
+                warningElement.textContent = '✓ Optimal length for summarization';
+                warningElement.className = 'text-warning warning-success';
+            } else {
+                warningElement.classList.add('hidden');
+            }
+        }
+
+        // Add event listener for text input
+        const _textInputEl = document.getElementById('textInput');
+        if (_textInputEl) {
+            _textInputEl.addEventListener('input', updateTextCounter);
+        }
+
+        // Initialize counter on page load
+        if (_textInputEl) {
+            updateTextCounter();
+        }
+
+        // Mindmap export functions
+
+
+        function showExportMindmapModal() {
+            if (!mindmapData) {
+                alert('No mindmap available to export. Please generate a summary first.');
+                return;
+            }
+
+            document.getElementById('exportMindmapModal').classList.remove('hidden');
+        }
+
+        function closeExportMindmapModal() {
+            document.getElementById('exportMindmapModal').classList.add('hidden');
+            document.getElementById('exportMindmapStatus').classList.add('hidden');
+        }
+
+        function exportMindmap() {
+            const format = document.querySelector('input[name="exportFormat"]:checked').value;
+            const statusElement = document.getElementById('exportMindmapStatus');
+
+            if (!mindmapData) {
+                statusElement.textContent = '❌ No mindmap available to export';
+                statusElement.className = 'status-message status-error';
+                statusElement.classList.remove('hidden');
+                return;
+            }
+
+            statusElement.textContent = '⏳ Preparing export...';
+            statusElement.className = 'status-message status-info';
+            statusElement.classList.remove('hidden');
+
+            if (format === 'svg') {
+                // For SVG, we need to get the summary_id first
+                // Since we don't store it, we'll use a workaround: export the current SVG from DOM
+                exportMindmapAsSVG();
+            } else {
+                // For PNG/JPEG, use html2canvas
+                exportMindmapAsImage(format);
+            }
+        }
+
+        function exportMindmapAsSVG() {
+            try {
+                // Get the SVG element from the mindmap canvas
+                const svgElement = document.querySelector('#mindmapCanvas svg');
+
+                if (!svgElement) {
+                    throw new Error('No SVG element found');
+                }
+
+                // Clone the SVG to avoid modifying the original
+                const clonedSvg = svgElement.cloneNode(true);
+
+                // Add XML namespace if not present
+                clonedSvg.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+
+                // Get the SVG as string
+                const svgData = new XMLSerializer().serializeToString(clonedSvg);
+
+                // Create a blob and download
+                const blob = new Blob([svgData], { type: 'image/svg+xml' });
+                const url = URL.createObjectURL(blob);
+
+                // Get book title for filename
+                const selectedBook = books.find(b => b.book_id === selectedBookId);
+                const bookTitle = selectedBook ? selectedBook.book_title : 'Mindmap';
+                const safeTitle = bookTitle.replace(/[^a-zA-Z0-9-_ ]/g, '').replace(/\s+/g, '_');
+                const date = new Date().toISOString().split('T')[0];
+                const filename = `${safeTitle}_Mindmap_${date}.svg`;
+
+                // Create download link
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = filename;
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                URL.revokeObjectURL(url);
+
+                // Show success message
+                const statusElement = document.getElementById('exportMindmapStatus');
+                statusElement.textContent = '✅ Mindmap exported successfully!';
+                statusElement.className = 'status-message status-success';
+
+                setTimeout(() => {
+                    closeExportMindmapModal();
+                }, 2000);
+
+            } catch (error) {
+                console.error('Export error:', error);
+                const statusElement = document.getElementById('exportMindmapStatus');
+                statusElement.textContent = '❌ Export failed: ' + error.message;
+                statusElement.className = 'status-message status-error';
+            }
+        }
+
+        function exportMindmapAsImage(format) {
+            try {
+                const mindmapCanvas = document.getElementById('mindmapCanvas');
+
+                if (!mindmapCanvas) {
+                    throw new Error('Mindmap canvas not found');
+                }
+
+                // Use html2canvas to capture the mindmap
+                html2canvas(mindmapCanvas, {
+                    backgroundColor: '#141414',
+                    scale: 3, // High resolution (300 DPI equivalent)
+                    logging: false,
+                    useCORS: true
+                }).then(canvas => {
+                    // Convert canvas to blob
+                    canvas.toBlob(blob => {
+                        // Get book title for filename
+                        const selectedBook = books.find(b => b.book_id === selectedBookId);
+                        const bookTitle = selectedBook ? selectedBook.book_title : 'Mindmap';
+                        const safeTitle = bookTitle.replace(/[^a-zA-Z0-9-_ ]/g, '').replace(/\s+/g, '_');
+                        const date = new Date().toISOString().split('T')[0];
+                        const filename = `${safeTitle}_Mindmap_${date}.${format}`;
+
+                        // Create download link
+                        const url = URL.createObjectURL(blob);
+                        const a = document.createElement('a');
+                        a.href = url;
+                        a.download = filename;
+                        document.body.appendChild(a);
+                        a.click();
+                        document.body.removeChild(a);
+                        URL.revokeObjectURL(url);
+
+                        // Show success message
+                        const statusElement = document.getElementById('exportMindmapStatus');
+                        statusElement.textContent = '✅ Mindmap exported successfully!';
+                        statusElement.className = 'status-message status-success';
+
+                        setTimeout(() => {
+                            closeExportMindmapModal();
+                        }, 2000);
+
+                    }, format === 'jpeg' ? 'image/jpeg' : 'image/png', 0.95);
+                }).catch(error => {
+                    console.error('html2canvas error:', error);
+                    const statusElement = document.getElementById('exportMindmapStatus');
+                    statusElement.textContent = '❌ Export failed: ' + error.message;
+                    statusElement.className = 'status-message status-error';
+                });
+
+            } catch (error) {
+                console.error('Export error:', error);
+                const statusElement = document.getElementById('exportMindmapStatus');
+                statusElement.textContent = '❌ Export failed: ' + error.message;
+                statusElement.className = 'status-message status-error';
+            }
+        }
+
+        // ============================================================================
+        // Mindmap Share Functions (Task 14.2 - US-031)
+        // ============================================================================
+
+
+
+        function showShareMindmapModal() {
+            if (!currentSummaryId) {
+                alert('No summary available to share. Please generate a summary first.');
+                return;
+            }
+
+            // Reset modal state
+            document.getElementById('shareResult').classList.add('hidden');
+            document.getElementById('shareMindmapStatus').classList.add('hidden');
+            document.getElementById('generateShareBtn').disabled = false;
+
+            // Show modal
+            document.getElementById('shareMindmapModal').classList.remove('hidden');
+        }
+
+        function closeShareMindmapModal() {
+            document.getElementById('shareMindmapModal').classList.add('hidden');
+        }
+
+        async function generateShareLink() {
+            const isPublic = document.querySelector('input[name="shareType"]:checked').value === 'public';
+            const expiration = document.getElementById('shareExpiration').value;
+            const statusElement = document.getElementById('shareMindmapStatus');
+            const generateBtn = document.getElementById('generateShareBtn');
+
+            // Show loading state
+            statusElement.textContent = '⏳ Generating share link...';
+            statusElement.className = 'status-message status-info';
+            statusElement.classList.remove('hidden');
+            generateBtn.disabled = true;
+
+            try {
+                const response = await fetch(`/mindmap/${currentSummaryId}/share`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-CSRFToken': csrfToken
+                    },
+                    body: JSON.stringify({
+                        is_public: isPublic,
+                        expiration: expiration
+                    })
+                });
+
+                const data = await response.json();
+
+                if (response.ok) {
+                    // Show share URL
+                    document.getElementById('shareUrl').value = data.share_url;
+                    document.getElementById('shareResult').classList.remove('hidden');
+                    statusElement.classList.add('hidden');
+                } else {
+                    throw new Error(data.error || 'Failed to generate share link');
+                }
+
+            } catch (error) {
+                console.error('Share error:', error);
+                statusElement.textContent = '❌ ' + error.message;
+                statusElement.className = 'status-message status-error';
+                generateBtn.disabled = false;
+            }
+        }
+
+        function copyShareUrl() {
+            const shareUrlInput = document.getElementById('shareUrl');
+            shareUrlInput.select();
+            shareUrlInput.setSelectionRange(0, 99999); // For mobile devices
+
+            try {
+                document.execCommand('copy');
+
+                // Show feedback
+                const copyBtn = event.target;
+                const originalText = copyBtn.textContent;
+                copyBtn.textContent = '✅ Copied!';
+                copyBtn.style.background = '#28a745';
+
+                setTimeout(() => {
+                    copyBtn.textContent = originalText;
+                    copyBtn.style.background = '';
+                }, 2000);
+
+            } catch (error) {
+                console.error('Copy failed:', error);
+                alert('Failed to copy link. Please copy manually.');
+            }
+        }
+
+        // ============================================================================
+        // Mindmap Color Scheme Functions (Task 15.1 - US-032)
+        // ============================================================================
+
+
+
+        // Load user's color scheme preference on page load
+        async function loadUserColorScheme() {
+            try {
+                const response = await fetch('/mindmap/color-scheme');
+                const data = await response.json();
+
+                if (response.ok && data.color_scheme) {
+                    currentColorScheme = data.color_scheme;
+
+                    // Set the selector to the current scheme
+                    const selector = document.getElementById('colorSchemeSelector');
+                    if (selector) {
+                        // Determine which scheme is active
+                        if (currentColorScheme.name === 'Custom') {
+                            selector.value = 'custom';
+                        } else {
+                            // Find matching predefined scheme
+                            const schemeName = Object.keys({
+                                'Netflix': 'netflix',
+                                'Ocean': 'ocean',
+                                'Forest': 'forest',
+                                'Sunset': 'sunset',
+                                'Monochrome': 'monochrome'
+                            }).find(key => key === currentColorScheme.name);
+
+                            if (schemeName) {
+                                selector.value = {
+                                    'Netflix': 'netflix',
+                                    'Ocean': 'ocean',
+                                    'Forest': 'forest',
+                                    'Sunset': 'sunset',
+                                    'Monochrome': 'monochrome'
+                                }[schemeName];
+                            }
+                        }
+                    }
+                }
+            } catch (error) {
+                console.error('Failed to load color scheme:', error);
+                // Use default Netflix scheme
+                currentColorScheme = {
+                    name: 'Netflix',
+                    colors: {
+                        background: '#141414',
+                        nodes: '#e50914',
+                        nodeHover: '#f40612',
+                        nodeStroke: '#ffffff',
+                        text: '#ffffff',
+                        textStroke: '#141414',
+                        links: 'rgba(229, 9, 20, 0.4)'
+                    }
+                };
+            }
+        }
+
+        async function changeColorScheme() {
+            const selector = document.getElementById('colorSchemeSelector');
+            const schemeName = selector.value;
+
+            try {
+                // Update the color scheme on the server
+                const response = await fetch('/mindmap/color-scheme', {
+                    method: 'PUT',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-CSRFToken': csrfToken
+                    },
+                    body: JSON.stringify({
+                        scheme_name: schemeName
+                    })
+                });
+
+                const data = await response.json();
+
+                if (response.ok) {
+                    // Reload the color scheme
+                    await loadUserColorScheme();
+
+                    // Apply colors with enhanced visualization if available
+                    if (enhancedMindmap && currentColorScheme) {
+                        enhancedMindmap.applyColorScheme(currentColorScheme.colors);
+                    } else if (mindmapData) {
+                        // Fallback to regular render
+                        renderMindmap(mindmapData);
+                    }
+
+                    // Show success message briefly
+                    showMessage('summaryStatus', `✅ Color scheme changed to ${schemeName}`, 'success');
+                    setTimeout(() => showMessage('summaryStatus', '', 'info', false), 2000);
+                } else {
+                    throw new Error(data.error || 'Failed to update color scheme');
+                }
+
+            } catch (error) {
+                console.error('Failed to change color scheme:', error);
+                alert('Failed to change color scheme: ' + error.message);
+                // Revert selector
+                await loadUserColorScheme();
+            }
+        }
+
+        // ============================================================================
+        // Layout Management Functions (Task 15.2 - US-033)
+        // ============================================================================
+
+        async function loadUserLayout() {
+            try {
+                const response = await fetch('/mindmap/layout');
+                const data = await response.json();
+
+                if (response.ok && data.layout) {
+                    currentLayout = data.layout;
+
+                    // Update selector
+                    const selector = document.getElementById('layoutSelector');
+                    if (selector) {
+                        selector.value = currentLayout;
+                    }
+                }
+            } catch (error) {
+                console.error('Failed to load user layout:', error);
+                // Use default layout
+                currentLayout = 'radial';
+            }
+        }
+
+        async function changeLayout() {
+            const selector = document.getElementById('layoutSelector');
+            const newLayout = selector.value;
+
+            try {
+                // Update the layout on the server
+                const response = await fetch('/mindmap/layout', {
+                    method: 'PUT',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-CSRFToken': csrfToken
+                    },
+                    body: JSON.stringify({
+                        layout: newLayout
+                    })
+                });
+
+                const data = await response.json();
+
+                if (response.ok) {
+                    // Update current layout
+                    currentLayout = newLayout;
+
+                    // Use enhanced visualization transition if available
+                    if (enhancedMindmap && mindmapData) {
+                        enhancedMindmap.transitionToLayout(newLayout);
+                    } else if (mindmapData) {
+                        // Fallback to regular render
+                        renderMindmap(mindmapData);
+                    }
+
+                    // Show success message briefly
+                    const layoutNames = {
+                        'radial': 'Radial',
+                        'tree-vertical': 'Tree (Vertical)',
+                        'tree-horizontal': 'Tree (Horizontal)',
+                        'force-directed': 'Force-Directed',
+                        'circular': 'Circular'
+                    };
+                    showMessage('summaryStatus', `✅ Layout changed to ${layoutNames[newLayout]}`, 'success');
+                    setTimeout(() => showMessage('summaryStatus', '', 'info', false), 2000);
+                } else {
+                    throw new Error(data.error || 'Failed to update layout');
+                }
+
+            } catch (error) {
+                console.error('Failed to change layout:', error);
+                alert('Failed to change layout: ' + error.message);
+                // Revert selector
+                await loadUserLayout();
+            }
+        }
+
+        // Load books on page load
+        loadBooks();
+
+        // Initialize file upload functionality
+        initFileUpload();
+
+        // Load user's color scheme preference
+        loadUserColorScheme();
+
+        // Load user's layout preference
+        loadUserLayout();
+
+        // Initialize filter event listeners
+        document.getElementById('bookSearch')?.addEventListener('input', renderBooks);
+        document.getElementById('categoryFilter')?.addEventListener('change', renderBooks);
+        document.getElementById('sortBooks')?.addEventListener('change', renderBooks);
+        document.getElementById('clearFilters')?.addEventListener('click', clearFilters);
+
+        // Initialize global search
+        document.getElementById('globalSearch')?.addEventListener('input', debounce(performGlobalSearch, 300));
+
+        // Close search results when clicking outside
+        document.addEventListener('click', (e) => {
+            if (!e.target.closest('.global-search')) {
+                document.getElementById('searchResults')?.classList.add('hidden');
+            }
+        });
+
+        // ============================================================================
+        // GLOBAL SEARCH FUNCTIONS - US-011
+        // ============================================================================
+
+        function debounce(func, wait) {
+            let timeout;
+            return function executedFunction(...args) {
+                const later = () => {
+                    clearTimeout(timeout);
+                    func(...args);
+                };
+                clearTimeout(timeout);
+                timeout = setTimeout(later, wait);
+            };
+        }
+
+        async function performGlobalSearch() {
+            const query = document.getElementById('globalSearch').value.trim();
+            const resultsDiv = document.getElementById('searchResults');
+
+            if (query.length < 3) {
+                resultsDiv.classList.add('hidden');
+                return;
+            }
+
+            try {
+                const response = await fetch(`/search?q=${encodeURIComponent(query)}`);
+                const data = await response.json();
+
+                if (response.ok) {
+                    renderSearchResults(data.results);
+                    resultsDiv.classList.remove('hidden');
+                } else {
+                    resultsDiv.innerHTML = '<div class="search-no-results">No results found</div>';
+                    resultsDiv.classList.remove('hidden');
+                }
+            } catch (error) {
+                console.error('Search error:', error);
+            }
+        }
+
+        function renderSearchResults(results) {
+            const resultsDiv = document.getElementById('searchResults');
+
+            if (results.length === 0) {
+                resultsDiv.innerHTML = '<div class="search-no-results">No results found</div>';
+                return;
+            }
+
+            resultsDiv.innerHTML = results.map(result => `
+                <div class="search-result-item" onclick="selectSearchResult(${result.book_id}, ${result.summary_id || 'null'})">
+                    <div class="search-result-type">${result.type === 'book' ? '📚' : '📄'}</div>
+                    <div class="search-result-content">
+                        <div class="search-result-title">${highlightMatch(result.title, document.getElementById('globalSearch').value)}</div>
+                        ${result.excerpt ? `<div class="search-result-excerpt">${highlightMatch(result.excerpt, document.getElementById('globalSearch').value)}</div>` : ''}
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function highlightMatch(text, query) {
+            const regex = new RegExp(`(${query})`, 'gi');
+            return text.replace(regex, '<mark>$1</mark>');
+        }
+
+        function selectSearchResult(bookId, summaryId) {
+            document.getElementById('searchResults').classList.add('hidden');
+            document.getElementById('globalSearch').value = '';
+
+            if (summaryId) {
+                // Load the specific summary
+                viewSummary(summaryId);
+            } else {
+                // Select the book
+                const book = books.find(b => b.book_id === bookId);
+                if (book) {
+                    selectBook(bookId, book.book_title);
+                }
+            }
+        }
+
+        function toggleProfileMenu() {
+            const menu = document.getElementById('profileMenu');
+            menu.classList.toggle('hidden');
+        }
+
+        // Close profile menu when clicking outside
+        document.addEventListener('click', (e) => {
+            if (!e.target.closest('.profile-dropdown')) {
+                document.getElementById('profileMenu')?.classList.add('hidden');
+            }
+        });
+
+        // ============================================================================
+        // CLOUD STORAGE FUNCTIONS - US-046, US-047
+        // ============================================================================
+
+        function showSaveToCloudModal() {
+            if (!currentSummaryId) {
+                alert('No summary available to save.');
+                return;
+            }
+            document.getElementById('saveToCloudModal').classList.remove('hidden');
+        }
+
+        function closeSaveToCloudModal() {
+            document.getElementById('saveToCloudModal').classList.add('hidden');
+            document.getElementById('saveToCloudStatus').classList.add('hidden');
+        }
+
+        async function saveToCloud() {
+            const service = document.querySelector('input[name="cloudService"]:checked').value;
+            const format = document.getElementById('cloudFormat').value;
+            const statusElement = document.getElementById('saveToCloudStatus');
+
+            statusElement.textContent = '⏳ Saving to cloud...';
+            statusElement.className = 'status-message status-info';
+            statusElement.classList.remove('hidden');
+
+            try {
+                const response = await fetch(`/cloud/save`, {
+                    method: 'POST',
+                    headers: { 
+                        'Content-Type': 'application/json',
+                        'X-CSRFToken': csrfToken
+                    },
+                    body: JSON.stringify({
+                        summary_id: currentSummaryId,
+                        service: service,
+                        format: format
+                    })
+                });
+
+                const data = await response.json();
+
+                if (response.ok) {
+                    statusElement.textContent = '✅ Saved to cloud successfully!';
+                    statusElement.className = 'status-message status-success';
+
+                    setTimeout(() => {
+                        closeSaveToCloudModal();
+                    }, 2000);
+                } else {
+                    throw new Error(data.error || 'Failed to save to cloud');
+                }
+            } catch (error) {
+                statusElement.textContent = '❌ ' + error.message;
+                statusElement.className = 'status-message status-error';
+            }
+        }
+
+        async function importFromCloud(service) {
+            document.getElementById('cloudServiceName').textContent = 
+                service === 'google_drive' ? 'Google Drive' :
+                service === 'dropbox' ? 'Dropbox' : 'OneDrive';
+            
+            document.getElementById('cloudPickerModal').classList.remove('hidden');
+
+            const statusElement = document.getElementById('cloudPickerStatus');
+            statusElement.textContent = '⏳ Loading files...';
+            statusElement.className = 'status-message status-info';
+            statusElement.classList.remove('hidden');
+
+            try {
+                const response = await fetch(`/cloud/${service}/files`);
+                const data = await response.json();
+
+                if (response.ok) {
+                    renderCloudFiles(data.files, service);
+                    statusElement.classList.add('hidden');
+                } else {
+                    throw new Error(data.error || 'Failed to load files');
+                }
+            } catch (error) {
+                statusElement.textContent = '❌ ' + error.message;
+                statusElement.className = 'status-message status-error';
+            }
+        }
+
+        function renderCloudFiles(files, service) {
+            const fileList = document.getElementById('cloudFileList');
+
+            if (files.length === 0) {
+                fileList.innerHTML = '<p class="no-files">No files found</p>';
+                return;
+            }
+
+            fileList.innerHTML = files.map(file => `
+                <div class="cloud-file-item" onclick="selectCloudFile('${service}', '${file.id}', '${file.name}')">
+                    <span class="file-icon">${getFileIcon(file.name)}</span>
+                    <div class="file-info">
+                        <div class="file-name">${file.name}</div>
+                        <div class="file-meta">${formatFileSize(file.size)} • ${new Date(file.modified).toLocaleDateString()}</div>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function getFileIcon(filename) {
+            const ext = filename.split('.').pop().toLowerCase();
+            const icons = {
+                'pdf': '📄',
+                'docx': '📝',
+                'doc': '📝',
+                'txt': '📋',
+                'rtf': '📋'
+            };
+            return icons[ext] || '📄';
+        }
+
+        async function selectCloudFile(service, fileId, fileName) {
+            const statusElement = document.getElementById('cloudPickerStatus');
+            statusElement.textContent = '⏳ Importing file...';
+            statusElement.className = 'status-message status-info';
+            statusElement.classList.remove('hidden');
+
+            try {
+                const response = await fetch(`/cloud/${service}/import`, {
+                    method: 'POST',
+                    headers: { 
+                        'Content-Type': 'application/json',
+                        'X-CSRFToken': csrfToken
+                    },
+                    body: JSON.stringify({ file_id: fileId })
+                });
+
+                const data = await response.json();
+
+                if (response.ok) {
+                    statusElement.textContent = '✅ File imported successfully!';
+                    statusElement.className = 'status-message status-success';
+
+                    // Populate text input with extracted content
+                    document.getElementById('textInput').value = data.text;
+                    updateTextCounter();
+
+                    setTimeout(() => {
+                        closeCloudPickerModal();
+                        // Scroll to text input
+                        document.getElementById('textInput').scrollIntoView({ behavior: 'smooth', block: 'center' });
+                    }, 1500);
+                } else {
+                    throw new Error(data.error || 'Failed to import file');
+                }
+            } catch (error) {
+                statusElement.textContent = '❌ ' + error.message;
+                statusElement.className = 'status-message status-error';
+            }
+        }
+
+        function closeCloudPickerModal() {
+            document.getElementById('cloudPickerModal').classList.add('hidden');
+            document.getElementById('cloudPickerStatus').classList.add('hidden');
+        }
+
+        // ============================================================================
+        // END CLOUD STORAGE FUNCTIONS
+        // ============================================================================
+
+        // ============================================================================
+        // BOOK EDITING FUNCTIONS - US-001, US-002
+        // ============================================================================
+
+        let editingBookId = null;
+
+        function editBook(event, bookId) {
+            event.stopPropagation();
+            
+            const book = books.find(b => b.book_id === bookId);
+            if (!book) return;
+
+            editingBookId = bookId;
+            document.getElementById('editBookTitle').value = book.book_title;
+            document.getElementById('editBookCategory').value = book.category || '';
+            document.getElementById('editBookTags').value = book.tags || '';
+            
+            document.getElementById('editBookModal').classList.remove('hidden');
+        }
+
+        function closeEditBookModal() {
+            document.getElementById('editBookModal').classList.add('hidden');
+            document.getElementById('editBookStatus').classList.add('hidden');
+            editingBookId = null;
+        }
+
+        async function saveBookEdit() {
+            const title = document.getElementById('editBookTitle').value.trim();
+            const category = document.getElementById('editBookCategory').value;
+            const tags = document.getElementById('editBookTags').value.trim();
+            const statusElement = document.getElementById('editBookStatus');
+
+            if (!title) {
+                statusElement.textContent = '⚠️ Please enter a book title';
+                statusElement.className = 'status-message status-error';
+                statusElement.classList.remove('hidden');
+                return;
+            }
+
+            statusElement.textContent = '⏳ Saving changes...';
+            statusElement.className = 'status-message status-info';
+            statusElement.classList.remove('hidden');
+
+            try {
+                const response = await fetch(`/edit_book/${editingBookId}`, {
+                    method: 'PUT',
+                    headers: { 
+                        'Content-Type': 'application/json',
+                        'X-CSRFToken': csrfToken
+                    },
+                    body: JSON.stringify({ 
+                        book_title: title,
+                        category: category || null,
+                        tags: tags || null
+                    })
+                });
+
+                const data = await response.json();
+
+                if (response.ok) {
+                    statusElement.textContent = '✅ Book updated successfully!';
+                    statusElement.className = 'status-message status-success';
+                    
+                    loadBooks();
+                    setTimeout(() => {
+                        closeEditBookModal();
+                    }, 1500);
+                } else {
+                    throw new Error(data.error || 'Failed to update book');
+                }
+            } catch (error) {
+                statusElement.textContent = '❌ ' + error.message;
+                statusElement.className = 'status-message status-error';
+            }
+        }
+
+        function clearFilters() {
+            document.getElementById('bookSearch').value = '';
+            document.getElementById('categoryFilter').value = '';
+            document.getElementById('sortBooks').value = 'date-desc';
+            
+            // Clear sidebar selection state
+            if (window.Sidebar && typeof window.Sidebar.clearAllFilters === 'function') {
+                window.Sidebar.clearAllFilters();
+            }
+            
+            renderBooks();
+        }
+
+        // ============================================================================
+        // URL FETCH FUNCTIONS - US-044
+        // ============================================================================
+
+        async function fetchUrlContent() {
+            const url = document.getElementById('urlInput').value.trim();
+            const statusElement = document.getElementById('urlStatus');
+            const fetchBtn = document.getElementById('fetchUrlBtn');
+
+            if (!url) {
+                showMessage('urlStatus', '⚠️ Please enter a URL', 'error');
+                return;
+            }
+
+            // Basic URL validation
+            try {
+                new URL(url);
+            } catch (e) {
+                showMessage('urlStatus', '⚠️ Please enter a valid URL', 'error');
+                return;
+            }
+
+            showMessage('urlStatus', '⏳ Fetching content from URL...', 'info');
+            fetchBtn.disabled = true;
+
+            try {
+                const response = await fetch('/fetch_url', {
+                    method: 'POST',
+                    headers: { 
+                        'Content-Type': 'application/json',
+                        'X-CSRFToken': csrfToken
+                    },
+                    body: JSON.stringify({ url: url })
+                });
+
+                const data = await response.json();
+
+                if (response.ok) {
+                    showMessage('urlStatus', '✅ Content fetched successfully!', 'success');
+                    
+                    // Populate text input with extracted content
+                    document.getElementById('textInput').value = data.text;
+                    updateTextCounter();
+
+                    // Clear URL input
+                    document.getElementById('urlInput').value = '';
+
+                    // Scroll to text input
+                    document.getElementById('textInput').scrollIntoView({ behavior: 'smooth', block: 'center' });
+
+                    setTimeout(() => {
+                        showMessage('urlStatus', '', 'info', false);
+                    }, 3000);
+                } else {
+                    throw new Error(data.error || 'Failed to fetch URL content');
+                }
+            } catch (error) {
+                showMessage('urlStatus', '❌ ' + error.message, 'error');
+            } finally {
+                fetchBtn.disabled = false;
+            }
+        }
+
+        // ============================================================================
+        // QUIZ GENERATION FUNCTIONS - US-035, US-036
+        // ============================================================================
+
+        function showQuizConfigModal() {
+            if (!currentSummaryId) {
+                alert('No summary available. Please generate a summary first.');
+                return;
+            }
+            document.getElementById('quizConfigModal').classList.remove('hidden');
+        }
+
+        function closeQuizConfigModal() {
+            document.getElementById('quizConfigModal').classList.add('hidden');
+            document.getElementById('quizConfigStatus').classList.add('hidden');
+        }
+
+        async function generateQuiz() {
+            const numQuestions = document.getElementById('quizQuestions').value;
+            const difficulty = document.getElementById('quizDifficulty').value;
+            const questionTypes = Array.from(document.querySelectorAll('input[name="questionType"]:checked'))
+                .map(cb => cb.value);
+
+            if (questionTypes.length === 0) {
+                showMessage('quizConfigStatus', '⚠️ Please select at least one question type', 'error');
+                return;
+            }
+
+            const statusElement = document.getElementById('quizConfigStatus');
+            statusElement.textContent = '⏳ Generating quiz...';
+            statusElement.className = 'status-message status-info';
+            statusElement.classList.remove('hidden');
+
+            try {
+                const response = await fetch('/quiz/generate', {
+                    method: 'POST',
+                    headers: { 
+                        'Content-Type': 'application/json',
+                        'X-CSRFToken': csrfToken
+                    },
+                    body: JSON.stringify({
+                        summary_id: currentSummaryId,
+                        num_questions: parseInt(numQuestions),
+                        difficulty: difficulty,
+                        question_types: questionTypes
+                    })
+                });
+
+                const data = await response.json();
+
+                if (response.ok) {
+                    statusElement.textContent = '✅ Quiz generated successfully!';
+                    statusElement.className = 'status-message status-success';
+
+                    setTimeout(() => {
+                        // Redirect to quiz taking page
+                        window.location.href = `/quiz/${data.quiz_id}/take`;
+                    }, 1500);
+                } else {
+                    throw new Error(data.error || 'Failed to generate quiz');
+                }
+            } catch (error) {
+                statusElement.textContent = '❌ ' + error.message;
+                statusElement.className = 'status-message status-error';
+            }
+        }
+
+        // ============================================================================
+        // FAVORITE FUNCTIONS - US-007
+        // ============================================================================
+
+        let isFavorite = false;
+
+        async function toggleFavorite() {
+            if (!currentSummaryId) return;
+
+            try {
+                const response = await fetch(`/summaries/${currentSummaryId}/favorite`, {
+                    method: 'POST',
+                    headers: { 
+                        'Content-Type': 'application/json',
+                        'X-CSRFToken': csrfToken
+                    },
+                    body: JSON.stringify({ is_favorite: !isFavorite })
+                });
+
+                const data = await response.json();
+
+                if (response.ok) {
+                    isFavorite = !isFavorite;
+                    document.getElementById('favoriteIcon').textContent = isFavorite ? '★' : '☆';
+                    document.getElementById('favoriteSummaryBtn').setAttribute('data-tooltip', 
+                        isFavorite ? 'Remove from favorites' : 'Add to favorites');
+                    
+                    showMessage('summaryStatus', isFavorite ? '✅ Added to favorites' : '✅ Removed from favorites', 'success');
+                    setTimeout(() => showMessage('summaryStatus', '', 'info', false), 2000);
+                } else {
+                    throw new Error(data.error || 'Failed to update favorite');
+                }
+            } catch (error) {
+                console.error('Favorite error:', error);
+                alert('Failed to update favorite: ' + error.message);
+            }
+        }
+
+        // ============================================================================
+        // EXPORT FUNCTIONS - US-005
+        // ============================================================================
+
+        async function exportSummary(format) {
+            if (!currentSummaryId) {
+                alert('No summary available to export.');
+                return;
+            }
+
+            try {
+                showMessage('summaryStatus', `⏳ Exporting as ${format.toUpperCase()}...`, 'info');
+
+                const response = await fetch(`/summary/${currentSummaryId}/export/${format}`, {
+                    method: 'GET'
+                });
+
+                if (response.ok) {
+                    const blob = await response.blob();
+                    const url = window.URL.createObjectURL(blob);
+                    
+                    // Get book title for filename
+                    const selectedBook = books.find(b => b.book_id === selectedBookId);
+                    const bookTitle = selectedBook ? selectedBook.book_title : 'Summary';
+                    const safeTitle = bookTitle.replace(/[^a-zA-Z0-9-_ ]/g, '').replace(/\s+/g, '_');
+                    const date = new Date().toISOString().split('T')[0];
+                    const filename = `${safeTitle}_Summary_${date}.${format}`;
+
+                    const a = document.createElement('a');
+                    a.href = url;
+                    a.download = filename;
+                    document.body.appendChild(a);
+                    a.click();
+                    document.body.removeChild(a);
+                    window.URL.revokeObjectURL(url);
+
+                    showMessage('summaryStatus', '✅ Export successful!', 'success');
+                    setTimeout(() => showMessage('summaryStatus', '', 'info', false), 2000);
+                } else {
+                    const data = await response.json();
+                    throw new Error(data.error || 'Export failed');
+                }
+            } catch (error) {
+                console.error('Export error:', error);
+                showMessage('summaryStatus', '❌ ' + error.message, 'error');
+            }
+        }
+
+        // ============================================================================
+        // SUMMARY HISTORY FUNCTIONS - US-004
+        // ============================================================================
+
+        let historyExpanded = false;
+
+        async function toggleSummaryHistory() {
+            historyExpanded = !historyExpanded;
+            const historyDiv = document.getElementById('summaryHistory');
+            const toggleIcon = document.getElementById('historyToggleIcon');
+
+            if (historyExpanded) {
+                toggleIcon.textContent = '▲';
+                historyDiv.classList.remove('hidden');
+                
+                if (!selectedBookId) return;
+
+                // Load summary history
+                try {
+                    const response = await fetch(`/book/${selectedBookId}/summaries`);
+                    const data = await response.json();
+
+                    if (response.ok && data.summaries) {
+                        renderSummaryHistory(data.summaries);
+                    } else {
+                        historyDiv.innerHTML = '<p class="no-history">No summary history available.</p>';
+                    }
+                } catch (error) {
+                    console.error('Failed to load summary history:', error);
+                    historyDiv.innerHTML = '<p class="no-history">Failed to load history.</p>';
+                }
+            } else {
+                toggleIcon.textContent = '▼';
+                historyDiv.classList.add('hidden');
+            }
+        }
+
+        function renderSummaryHistory(summaries) {
+            const historyDiv = document.getElementById('summaryHistory');
+            
+            if (summaries.length === 0) {
+                historyDiv.innerHTML = '<p class="no-history">No previous summaries found.</p>';
+                return;
+            }
+
+            historyDiv.innerHTML = summaries.map((summary, index) => `
+                <div class="history-item ${summary.summary_id === currentSummaryId ? 'current' : ''}">
+                    <div class="history-header">
+                        <span class="history-date">${new Date(summary.created_at).toLocaleString()}</span>
+                        <span class="history-length">${summary.summary_length || 'standard'}</span>
+                        ${summary.is_favorite ? '<span class="history-favorite">★</span>' : ''}
+                    </div>
+                    <div class="history-preview">${summary.summary_text.substring(0, 100)}...</div>
+                    <div class="history-actions">
+                        <button class="btn-history-action" onclick="viewSummary(${summary.summary_id})">View</button>
+                        <button class="btn-history-action" onclick="restoreSummary(${summary.summary_id})">Restore</button>
+                        <button class="btn-history-action" onclick="deleteSummary(${summary.summary_id})">Delete</button>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        async function viewSummary(summaryId) {
+            // Load and display the selected summary
+            try {
+                const response = await fetch(`/summary/${summaryId}`);
+                const data = await response.json();
+
+                if (response.ok) {
+                    document.getElementById('summary').textContent = data.summary_text;
+                    currentSummaryId = summaryId;
+                    isFavorite = data.is_favorite || false;
+                    document.getElementById('favoriteIcon').textContent = isFavorite ? '★' : '☆';
+                    
+                    // Update word count
+                    const wordCount = data.summary_text.split(/\s+/).length;
+                    document.getElementById('summaryWords').textContent = wordCount;
+
+                    // Render mindmap if available
+                    if (data.mindmap_data) {
+                        mindmapData = JSON.parse(data.mindmap_data);
+                        renderMindmap(mindmapData);
+                        showElement('mindmapContainer', true);
+                    }
+                }
+            } catch (error) {
+                console.error('Failed to load summary:', error);
+                alert('Failed to load summary');
+            }
+        }
+
+        async function restoreSummary(summaryId) {
+            if (!confirm('Restore this summary as the current one?')) return;
+            await viewSummary(summaryId);
+            showMessage('summaryStatus', '✅ Summary restored', 'success');
+            setTimeout(() => showMessage('summaryStatus', '', 'info', false), 2000);
+        }
+
+        async function deleteSummary(summaryId) {
+            if (!confirm('Are you sure you want to delete this summary?')) return;
+
+            try {
+                const response = await fetch(`/summary/${summaryId}`, {
+                    method: 'DELETE',
+                    headers: { 'X-CSRFToken': csrfToken }
+                });
+
+                if (response.ok) {
+                    showMessage('summaryStatus', '✅ Summary deleted', 'success');
+                    setTimeout(() => showMessage('summaryStatus', '', 'info', false), 2000);
+                    
+                    // Reload history
+                    if (historyExpanded) {
+                        toggleSummaryHistory();
+                        toggleSummaryHistory();
+                    }
+                } else {
+                    throw new Error('Failed to delete summary');
+                }
+            } catch (error) {
+                console.error('Delete error:', error);
+                alert('Failed to delete summary');
+            }
+        }
+    </script>
+
+    <!-- Title Prompt Modal -->
+    <div class="title-prompt-modal" id="titlePromptModal" role="dialog" 
+         aria-labelledby="titlePromptTitle" aria-modal="true" style="display: none;">
+        <div class="modal-overlay"></div>
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 id="titlePromptTitle">Name Your Book</h2>
+                <p class="modal-subtitle">Give your book a title (optional)</p>
+            </div>
+            
+            <div class="modal-body">
+                <input 
+                    type="text" 
+                    id="bookTitleInput" 
+                    class="title-input"
+                    placeholder="Enter book title..."
+                    maxlength="200"
+                    aria-label="Book title"
+                />
+                <p class="input-hint">
+                    Leave blank to auto-generate a title like "Sample 1"
+                </p>
+                <p id="titleModalError" class="modal-error" role="alert" style="display:none; color:#e50914; font-size:13px; margin-top:8px;"></p>
+            </div>
+            
+            <div class="modal-footer">
+                <button class="btn-secondary" id="skipTitleBtn" aria-label="Skip and auto-generate title">
+                    Skip (Auto-generate)
+                </button>
+                <button class="btn-primary" id="saveTitleBtn" aria-label="Save book title">
+                    Save Title
+                </button>
+            </div>
+        </div>
+    </div>
+</body>
+
+</html>

@@ -1,0 +1,543 @@
+/* ============================================================================
+   ACCESSIBILITY FEATURES - Task 8.4 (US-021)
+   WCAG 2.1 Level AA Compliance
+   ============================================================================ */
+
+/* ============================================================================
+   1. FOCUS INDICATORS
+   ============================================================================ */
+
+/* Visible focus indicators for all interactive elements */
+*:focus {
+    outline: 3px solid #e50914;
+    outline-offset: 2px;
+}
+
+/* Enhanced focus for buttons */
+button:focus,
+.btn:focus,
+.btn-primary:focus,
+.btn-secondary:focus {
+    outline: 3px solid #e50914;
+    outline-offset: 3px;
+    box-shadow: 0 0 0 4px rgba(229, 9, 20, 0.3);
+}
+
+/* Enhanced focus for form inputs */
+input:focus,
+textarea:focus,
+select:focus {
+    outline: 3px solid #e50914;
+    outline-offset: 2px;
+    border-color: #e50914;
+}
+
+/* Enhanced focus for links */
+a:focus {
+    outline: 3px solid #e50914;
+    outline-offset: 2px;
+    text-decoration: underline;
+}
+
+/* ============================================================================
+   2. HIGH CONTRAST MODE
+   ============================================================================ */
+
+body.high-contrast {
+    background: #000000 !important;
+    color: #ffffff !important;
+}
+
+body.high-contrast .netflix-header {
+    background: #000000 !important;
+    border-bottom: 2px solid #ffffff;
+}
+
+body.high-contrast .book-card,
+body.high-contrast .add-book-form,
+body.high-contrast .summarizer-section,
+body.high-contrast .summary-container,
+body.high-contrast .mindmap-container {
+    background: #000000 !important;
+    border: 2px solid #ffffff !important;
+}
+
+body.high-contrast .btn-primary {
+    background: #ffffff !important;
+    color: #000000 !important;
+    border: 2px solid #ffffff !important;
+}
+
+body.high-contrast .btn-secondary {
+    background: #000000 !important;
+    color: #ffffff !important;
+    border: 2px solid #ffffff !important;
+}
+
+body.high-contrast .text-input,
+body.high-contrast .form-input {
+    background: #000000 !important;
+    color: #ffffff !important;
+    border: 2px solid #ffffff !important;
+}
+
+body.high-contrast .book-cover {
+    background: #ffffff !important;
+}
+
+body.high-contrast .book-icon {
+    color: #000000 !important;
+}
+
+body.high-contrast .mindmap-node {
+    fill: #ffffff !important;
+    stroke: #000000 !important;
+    stroke-width: 3px !important;
+}
+
+body.high-contrast .mindmap-text {
+    fill: #000000 !important;
+    stroke: #ffffff !important;
+    stroke-width: 0.5px !important;
+}
+
+body.high-contrast .mindmap-link {
+    stroke: #ffffff !important;
+    stroke-width: 3px !important;
+}
+
+/* High contrast for status messages */
+body.high-contrast .status-success {
+    background: #000000 !important;
+    color: #ffffff !important;
+    border: 2px solid #ffffff !important;
+}
+
+body.high-contrast .status-error {
+    background: #000000 !important;
+    color: #ffffff !important;
+    border: 2px solid #ffffff !important;
+}
+
+body.high-contrast .status-info {
+    background: #000000 !important;
+    color: #ffffff !important;
+    border: 2px solid #ffffff !important;
+}
+
+/* ============================================================================
+   3. FONT SIZE ADJUSTMENTS
+   ============================================================================ */
+
+/* Small font size */
+body.font-size-small {
+    font-size: 14px;
+}
+
+body.font-size-small .hero-title {
+    font-size: 2.5rem;
+}
+
+body.font-size-small .dashboard-title {
+    font-size: 2rem;
+}
+
+body.font-size-small .section-title {
+    font-size: 1.2rem;
+}
+
+body.font-size-small .book-title {
+    font-size: 0.9rem;
+}
+
+body.font-size-small .text-input,
+body.font-size-small .form-input {
+    font-size: 14px;
+}
+
+/* Medium font size (default) */
+body.font-size-medium {
+    font-size: 16px;
+}
+
+/* Large font size */
+body.font-size-large {
+    font-size: 18px;
+}
+
+body.font-size-large .hero-title {
+    font-size: 4rem;
+}
+
+body.font-size-large .dashboard-title {
+    font-size: 3rem;
+}
+
+body.font-size-large .section-title {
+    font-size: 1.6rem;
+}
+
+body.font-size-large .book-title {
+    font-size: 1.2rem;
+}
+
+body.font-size-large .text-input,
+body.font-size-large .form-input {
+    font-size: 18px;
+}
+
+body.font-size-large .btn,
+body.font-size-large .btn-primary,
+body.font-size-large .btn-secondary {
+    font-size: 18px;
+    padding: 14px 32px;
+}
+
+/* ============================================================================
+   4. ACCESSIBILITY CONTROLS PANEL
+   ============================================================================ */
+
+.accessibility-panel {
+    position: fixed;
+    top: 80px;
+    right: 20px;
+    background: rgba(20, 20, 20, 0.95);
+    border: 2px solid #333;
+    border-radius: 8px;
+    padding: 20px;
+    z-index: 9997;
+    min-width: 280px;
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.5);
+    transform: translateX(320px);
+    transition: transform 0.3s ease;
+}
+
+.accessibility-panel.open {
+    transform: translateX(0);
+}
+
+.accessibility-panel-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 20px;
+    padding-bottom: 15px;
+    border-bottom: 1px solid #333;
+}
+
+.accessibility-panel-title {
+    font-size: 18px;
+    font-weight: 600;
+    color: #fff;
+    margin: 0;
+}
+
+.accessibility-panel-close {
+    background: none;
+    border: none;
+    color: #999;
+    font-size: 24px;
+    cursor: pointer;
+    padding: 0;
+    width: 24px;
+    height: 24px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: color 0.3s ease;
+}
+
+.accessibility-panel-close:hover {
+    color: #fff;
+}
+
+.accessibility-option {
+    margin-bottom: 20px;
+}
+
+.accessibility-option-label {
+    display: block;
+    color: #b3b3b3;
+    font-size: 14px;
+    font-weight: 600;
+    margin-bottom: 10px;
+}
+
+.accessibility-button-group {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.accessibility-btn {
+    flex: 1;
+    min-width: 70px;
+    padding: 8px 12px;
+    background: #333;
+    border: 1px solid #555;
+    color: #fff;
+    border-radius: 4px;
+    cursor: pointer;
+    font-size: 13px;
+    font-weight: 500;
+    transition: all 0.3s ease;
+}
+
+.accessibility-btn:hover {
+    background: #444;
+    border-color: #666;
+}
+
+.accessibility-btn.active {
+    background: #e50914;
+    border-color: #e50914;
+    color: #fff;
+}
+
+.accessibility-toggle {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px;
+    background: #222;
+    border-radius: 4px;
+    cursor: pointer;
+    transition: background 0.3s ease;
+}
+
+.accessibility-toggle:hover {
+    background: #2a2a2a;
+}
+
+.accessibility-toggle-label {
+    color: #fff;
+    font-size: 14px;
+    font-weight: 500;
+}
+
+.accessibility-toggle-switch {
+    position: relative;
+    width: 48px;
+    height: 24px;
+    background: #555;
+    border-radius: 12px;
+    transition: background 0.3s ease;
+}
+
+.accessibility-toggle-switch::after {
+    content: '';
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: 20px;
+    height: 20px;
+    background: #fff;
+    border-radius: 50%;
+    transition: transform 0.3s ease;
+}
+
+.accessibility-toggle input:checked + .accessibility-toggle-switch {
+    background: #e50914;
+}
+
+.accessibility-toggle input:checked + .accessibility-toggle-switch::after {
+    transform: translateX(24px);
+}
+
+.accessibility-toggle input {
+    display: none;
+}
+
+/* Accessibility toggle button (floating) */
+.accessibility-toggle-btn {
+    position: fixed;
+    top: 80px;
+    right: 20px;
+    width: 50px;
+    height: 50px;
+    background: #e50914;
+    color: #fff;
+    border: none;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 24px;
+    cursor: pointer;
+    box-shadow: 0 4px 12px rgba(229, 9, 20, 0.4);
+    transition: all 0.3s ease;
+    z-index: 9996;
+}
+
+.accessibility-toggle-btn:hover {
+    background: #f40612;
+    transform: scale(1.1);
+}
+
+.accessibility-toggle-btn:focus {
+    outline: 3px solid #e50914;
+    outline-offset: 3px;
+}
+
+/* Hide toggle button when panel is open */
+.accessibility-panel.open ~ .accessibility-toggle-btn {
+    opacity: 0;
+    pointer-events: none;
+}
+
+/* ============================================================================
+   5. SKIP TO CONTENT LINK
+   ============================================================================ */
+
+.skip-to-content {
+    position: absolute;
+    top: -100px;
+    left: 0;
+    background: #e50914;
+    color: #fff;
+    padding: 12px 20px;
+    text-decoration: none;
+    font-weight: 600;
+    z-index: 10000;
+    transition: top 0.3s ease;
+}
+
+.skip-to-content:focus {
+    top: 0;
+    outline: 3px solid #fff;
+    outline-offset: -3px;
+}
+
+/* ============================================================================
+   6. SCREEN READER ONLY CONTENT
+   ============================================================================ */
+
+.sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border-width: 0;
+}
+
+.sr-only-focusable:focus {
+    position: static;
+    width: auto;
+    height: auto;
+    padding: inherit;
+    margin: inherit;
+    overflow: visible;
+    clip: auto;
+    white-space: normal;
+}
+
+/* ============================================================================
+   7. KEYBOARD NAVIGATION ENHANCEMENTS
+   ============================================================================ */
+
+/* Highlight currently focused section */
+section:focus-within {
+    outline: 2px dashed rgba(229, 9, 20, 0.3);
+    outline-offset: 10px;
+}
+
+/* Enhanced tab navigation for book cards */
+.book-card:focus {
+    transform: scale(1.05);
+    z-index: 10;
+    outline: 3px solid #e50914;
+    outline-offset: 3px;
+}
+
+/* Enhanced tab navigation for modals */
+.modal:focus-within {
+    outline: none;
+}
+
+.modal-content:focus-within {
+    box-shadow: 0 4px 20px rgba(229, 9, 20, 0.5);
+}
+
+/* ============================================================================
+   8. REDUCED MOTION SUPPORT
+   ============================================================================ */
+
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+    }
+    
+    .skeleton {
+        animation: none;
+    }
+    
+    .spinner {
+        animation: none;
+    }
+}
+
+/* ============================================================================
+   9. COLOR CONTRAST IMPROVEMENTS
+   ============================================================================ */
+
+/* Ensure minimum 4.5:1 contrast ratio for text */
+.book-meta,
+.counter-label,
+.shortcut-description p {
+    color: #cccccc; /* Improved from #999 for better contrast */
+}
+
+.empty-description {
+    color: #999999; /* Improved from #666 */
+}
+
+/* ============================================================================
+   10. RESPONSIVE ACCESSIBILITY
+   ============================================================================ */
+
+@media (max-width: 768px) {
+    .accessibility-panel {
+        right: 10px;
+        left: 10px;
+        width: auto;
+        min-width: 0;
+    }
+    
+    .accessibility-toggle-btn {
+        right: 10px;
+    }
+    
+    .accessibility-button-group {
+        flex-direction: column;
+    }
+    
+    .accessibility-btn {
+        width: 100%;
+    }
+}
+
+/* ============================================================================
+   11. PRINT ACCESSIBILITY
+   ============================================================================ */
+
+@media print {
+    .accessibility-panel,
+    .accessibility-toggle-btn,
+    .keyboard-help-icon {
+        display: none !important;
+    }
+    
+    body {
+        background: #fff !important;
+        color: #000 !important;
+    }
+}

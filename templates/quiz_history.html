@@ -1,0 +1,495 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Quiz History - AI Summarizer</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/accessibility.css') }}">
+    <style>
+        .history-container {
+            max-width: 1200px;
+            margin: 40px auto;
+            padding: 20px;
+        }
+
+        .history-header {
+            background: linear-gradient(135deg, #e50914 0%, #b20710 100%);
+            padding: 30px;
+            border-radius: 8px;
+            margin-bottom: 30px;
+            color: #fff;
+        }
+
+        .history-title {
+            font-size: 32px;
+            margin: 0 0 10px 0;
+        }
+
+        .history-subtitle {
+            font-size: 16px;
+            opacity: 0.9;
+        }
+
+        .filters-section {
+            background: #1a1a1a;
+            padding: 25px;
+            border-radius: 8px;
+            margin-bottom: 30px;
+        }
+
+        .filters-title {
+            font-size: 18px;
+            margin-bottom: 20px;
+            padding-bottom: 10px;
+            border-bottom: 2px solid #333;
+        }
+
+        .filters-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 20px;
+            margin-bottom: 20px;
+        }
+
+        .filter-group {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .filter-label {
+            font-size: 14px;
+            color: #999;
+        }
+
+        .filter-input,
+        .filter-select {
+            padding: 10px;
+            background: #222;
+            border: 2px solid #333;
+            border-radius: 6px;
+            color: #fff;
+            font-size: 14px;
+        }
+
+        .filter-input:focus,
+        .filter-select:focus {
+            outline: none;
+            border-color: #e50914;
+        }
+
+        .filter-actions {
+            display: flex;
+            gap: 10px;
+            justify-content: flex-end;
+        }
+
+        .btn {
+            padding: 10px 20px;
+            border: none;
+            border-radius: 6px;
+            font-size: 14px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        .btn-primary {
+            background: #e50914;
+            color: #fff;
+        }
+
+        .btn-primary:hover {
+            background: #f40612;
+        }
+
+        .btn-secondary {
+            background: #333;
+            color: #fff;
+        }
+
+        .btn-secondary:hover {
+            background: #444;
+        }
+
+        .history-table {
+            background: #1a1a1a;
+            border-radius: 8px;
+            overflow: hidden;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        thead {
+            background: #222;
+        }
+
+        th {
+            padding: 15px;
+            text-align: left;
+            font-weight: 600;
+            color: #e50914;
+            border-bottom: 2px solid #333;
+        }
+
+        th.sortable {
+            cursor: pointer;
+            user-select: none;
+        }
+
+        th.sortable:hover {
+            background: #2a2a2a;
+        }
+
+        th.sortable::after {
+            content: ' ↕';
+            opacity: 0.5;
+        }
+
+        th.sortable.asc::after {
+            content: ' ↑';
+            opacity: 1;
+        }
+
+        th.sortable.desc::after {
+            content: ' ↓';
+            opacity: 1;
+        }
+
+        td {
+            padding: 15px;
+            border-bottom: 1px solid #333;
+        }
+
+        tr:hover {
+            background: #222;
+        }
+
+        .score-badge {
+            display: inline-block;
+            padding: 6px 12px;
+            border-radius: 4px;
+            font-weight: 600;
+            font-size: 14px;
+        }
+
+        .score-badge.excellent {
+            background: rgba(76, 175, 80, 0.2);
+            color: #4caf50;
+        }
+
+        .score-badge.good {
+            background: rgba(33, 150, 243, 0.2);
+            color: #2196f3;
+        }
+
+        .score-badge.average {
+            background: rgba(255, 152, 0, 0.2);
+            color: #ff9800;
+        }
+
+        .score-badge.poor {
+            background: rgba(244, 67, 54, 0.2);
+            color: #f44336;
+        }
+
+        .action-link {
+            color: #e50914;
+            text-decoration: none;
+            font-weight: 600;
+        }
+
+        .action-link:hover {
+            text-decoration: underline;
+        }
+
+        .empty-state {
+            text-align: center;
+            padding: 60px 20px;
+            color: #999;
+        }
+
+        .empty-icon {
+            font-size: 64px;
+            margin-bottom: 20px;
+        }
+
+        .empty-title {
+            font-size: 24px;
+            margin-bottom: 10px;
+        }
+
+        .empty-description {
+            font-size: 16px;
+        }
+
+        @media (max-width: 768px) {
+            .history-container {
+                padding: 15px;
+            }
+
+            .history-header {
+                padding: 20px;
+            }
+
+            .history-title {
+                font-size: 24px;
+            }
+
+            .filters-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .filter-actions {
+                flex-direction: column;
+            }
+
+            .btn {
+                width: 100%;
+            }
+
+            .history-table {
+                overflow-x: auto;
+            }
+
+            table {
+                min-width: 600px;
+            }
+
+            th,
+            td {
+                padding: 10px;
+                font-size: 13px;
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <!-- Netflix-style Header -->
+    <header class="netflix-header" role="banner">
+        <div class="header-content">
+            <a href="/" class="logo" aria-label="AI Summarizer Home">AI Summarizer</a>
+            <nav role="navigation" aria-label="Main navigation">
+                <ul class="nav-menu">
+                    <li><a href="/user_dash" aria-label="Go to My Library">My Library</a></li>
+                </ul>
+            </nav>
+            <div class="user-profile">
+                <button class="btn btn-logout" onclick="logout()" aria-label="Sign out">Sign Out</button>
+            </div>
+        </div>
+    </header>
+
+    <div class="history-container">
+        <!-- Header -->
+        <div class="history-header">
+            <h1 class="history-title">📊 Quiz History</h1>
+            <p class="history-subtitle">View and analyze your past quiz attempts</p>
+        </div>
+
+        <!-- Filters -->
+        <div class="filters-section">
+            <h2 class="filters-title">🔍 Filters</h2>
+            <div class="filters-grid">
+                <div class="filter-group">
+                    <label class="filter-label">Date From</label>
+                    <input type="date" id="dateFrom" class="filter-input">
+                </div>
+                <div class="filter-group">
+                    <label class="filter-label">Date To</label>
+                    <input type="date" id="dateTo" class="filter-input">
+                </div>
+                <div class="filter-group">
+                    <label class="filter-label">Min Score (%)</label>
+                    <input type="number" id="scoreMin" class="filter-input" min="0" max="100" placeholder="0">
+                </div>
+                <div class="filter-group">
+                    <label class="filter-label">Max Score (%)</label>
+                    <input type="number" id="scoreMax" class="filter-input" min="0" max="100" placeholder="100">
+                </div>
+            </div>
+            <div class="filter-actions">
+                <button class="btn btn-secondary" onclick="clearFilters()">Clear Filters</button>
+                <button class="btn btn-primary" onclick="applyFilters()">Apply Filters</button>
+                <button class="btn btn-primary" onclick="exportHistory()">📥 Export CSV</button>
+            </div>
+        </div>
+
+        <!-- History Table -->
+        <div class="history-table">
+            <table>
+                <thead>
+                    <tr>
+                        <th class="sortable" data-sort="date" onclick="sortTable('date')">Date</th>
+                        <th class="sortable" data-sort="book" onclick="sortTable('book')">Book</th>
+                        <th>Quiz</th>
+                        <th class="sortable" data-sort="score" onclick="sortTable('score')">Score</th>
+                        <th>Time</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody id="historyTableBody">
+                    <!-- Rows will be loaded here -->
+                </tbody>
+            </table>
+        </div>
+
+        <!-- Empty State -->
+        <div class="empty-state" id="emptyState" style="display: none;">
+            <div class="empty-icon">📝</div>
+            <h3 class="empty-title">No Quiz History</h3>
+            <p class="empty-description">You haven't taken any quizzes yet. Start by generating a quiz from a summary!</p>
+        </div>
+    </div>
+
+    <script>
+        let historyData = [];
+        let currentSort = { field: 'date', order: 'desc' };
+        let currentFilters = {};
+
+        // Load history on page load
+        window.addEventListener('DOMContentLoaded', () => {
+            loadHistory();
+        });
+
+        async function loadHistory() {
+            try {
+                const params = new URLSearchParams({
+                    sort: currentSort.field,
+                    order: currentSort.order,
+                    ...currentFilters
+                });
+
+                const response = await fetch(`/quiz/history?${params}`);
+                const data = await response.json();
+
+                if (data.error) {
+                    alert(data.error);
+                    return;
+                }
+
+                historyData = data.attempts;
+                displayHistory();
+            } catch (error) {
+                console.error('Error loading history:', error);
+                alert('Failed to load quiz history');
+            }
+        }
+
+        function displayHistory() {
+            const tbody = document.getElementById('historyTableBody');
+            const emptyState = document.getElementById('emptyState');
+
+            if (historyData.length === 0) {
+                tbody.innerHTML = '';
+                emptyState.style.display = 'block';
+                return;
+            }
+
+            emptyState.style.display = 'none';
+            tbody.innerHTML = '';
+
+            historyData.forEach(attempt => {
+                const row = document.createElement('tr');
+
+                // Format date
+                const date = new Date(attempt.created_at);
+                const dateStr = date.toLocaleDateString() + ' ' + date.toLocaleTimeString();
+
+                // Format time
+                const minutes = Math.floor(attempt.time_taken / 60);
+                const seconds = attempt.time_taken % 60;
+                const timeStr = `${minutes}:${String(seconds).padStart(2, '0')}`;
+
+                // Score badge class
+                let scoreClass = 'poor';
+                if (attempt.score >= 90) scoreClass = 'excellent';
+                else if (attempt.score >= 70) scoreClass = 'good';
+                else if (attempt.score >= 50) scoreClass = 'average';
+
+                row.innerHTML = `
+                    <td>${dateStr}</td>
+                    <td>${attempt.book_title}</td>
+                    <td>${attempt.quiz_title}</td>
+                    <td><span class="score-badge ${scoreClass}">${attempt.score.toFixed(1)}%</span></td>
+                    <td>${timeStr}</td>
+                    <td>
+                        <a href="/quiz/${attempt.quiz_id}/results/${attempt.attempt_id}" class="action-link">View Results</a>
+                    </td>
+                `;
+
+                tbody.appendChild(row);
+            });
+
+            // Update sort indicators
+            document.querySelectorAll('th.sortable').forEach(th => {
+                th.classList.remove('asc', 'desc');
+                if (th.dataset.sort === currentSort.field) {
+                    th.classList.add(currentSort.order);
+                }
+            });
+        }
+
+        function sortTable(field) {
+            if (currentSort.field === field) {
+                currentSort.order = currentSort.order === 'asc' ? 'desc' : 'asc';
+            } else {
+                currentSort.field = field;
+                currentSort.order = 'desc';
+            }
+            loadHistory();
+        }
+
+        function applyFilters() {
+            currentFilters = {};
+
+            const dateFrom = document.getElementById('dateFrom').value;
+            const dateTo = document.getElementById('dateTo').value;
+            const scoreMin = document.getElementById('scoreMin').value;
+            const scoreMax = document.getElementById('scoreMax').value;
+
+            if (dateFrom) currentFilters.date_from = dateFrom;
+            if (dateTo) currentFilters.date_to = dateTo;
+            if (scoreMin) currentFilters.score_min = scoreMin;
+            if (scoreMax) currentFilters.score_max = scoreMax;
+
+            loadHistory();
+        }
+
+        function clearFilters() {
+            document.getElementById('dateFrom').value = '';
+            document.getElementById('dateTo').value = '';
+            document.getElementById('scoreMin').value = '';
+            document.getElementById('scoreMax').value = '';
+            currentFilters = {};
+            loadHistory();
+        }
+
+        async function exportHistory() {
+            try {
+                const params = new URLSearchParams({
+                    format: 'csv',
+                    sort: currentSort.field,
+                    order: currentSort.order,
+                    ...currentFilters
+                });
+
+                window.location.href = `/quiz/history?${params}`;
+            } catch (error) {
+                console.error('Error exporting history:', error);
+                alert('Failed to export quiz history');
+            }
+        }
+
+        function logout() {
+            window.location.href = '/';
+        }
+    </script>
+</body>
+
+</html>

@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Shared Mindmap - {{ book_title }}</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <script src="https://d3js.org/d3.v7.min.js"></script>
+    <style>
+        .shared-header {
+            background: linear-gradient(135deg, #1a1a1a 0%, #2d2d2d 100%);
+            padding: 2rem;
+            margin-bottom: 2rem;
+            border-radius: 8px;
+            border-left: 4px solid #e50914;
+        }
+        
+        .shared-title {
+            font-size: 2rem;
+            color: #fff;
+            margin-bottom: 0.5rem;
+        }
+        
+        .shared-meta {
+            color: #999;
+            font-size: 0.9rem;
+            margin-top: 0.5rem;
+        }
+        
+        .shared-meta span {
+            margin-right: 1.5rem;
+        }
+        
+        .shared-content {
+            background: #1a1a1a;
+            padding: 2rem;
+            border-radius: 8px;
+            margin-bottom: 2rem;
+        }
+        
+        .summary-section {
+            margin-bottom: 2rem;
+        }
+        
+        .summary-section h3 {
+            color: #e50914;
+            margin-bottom: 1rem;
+        }
+        
+        .summary-text {
+            color: #ddd;
+            line-height: 1.8;
+            font-size: 1.05rem;
+        }
+        
+        .mindmap-section {
+            background: #1a1a1a;
+            padding: 2rem;
+            border-radius: 8px;
+        }
+        
+        .mindmap-section h3 {
+            color: #e50914;
+            margin-bottom: 1rem;
+        }
+        
+        .view-only-badge {
+            display: inline-block;
+            background: #333;
+            color: #ffa500;
+            padding: 0.3rem 0.8rem;
+            border-radius: 4px;
+            font-size: 0.85rem;
+            margin-left: 1rem;
+        }
+        
+        .footer-info {
+            text-align: center;
+            color: #666;
+            margin-top: 3rem;
+            padding: 2rem;
+            font-size: 0.9rem;
+        }
+        
+        .footer-info a {
+            color: #e50914;
+            text-decoration: none;
+        }
+        
+        .footer-info a:hover {
+            text-decoration: underline;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="shared-header">
+            <h1 class="shared-title">
+                📚 {{ book_title }}
+                <span class="view-only-badge">👁️ View Only</span>
+            </h1>
+            <div class="shared-meta">
+                <span>📝 Shared by: {{ creator_name }}</span>
+                <span>📅 Created: {{ created_at.strftime('%B %d, %Y') }}</span>
+                <span>👀 Views: {{ view_count }}</span>
+            </div>
+        </div>
+        
+        <div class="shared-content">
+            <div class="summary-section">
+                <h3>📄 Summary</h3>
+                <div class="summary-text">
+                    {{ summary_text }}
+                </div>
+            </div>
+        </div>
+        
+        <div class="mindmap-section">
+            <h3>🧠 Interactive Mindmap</h3>
+            <div class="mindmap-controls" style="margin-bottom: 1rem;">
+                <button class="btn-mindmap" onclick="resetMindmap()">🔄 Reset View</button>
+                <button class="btn-mindmap" onclick="expandAll()">➕ Expand All</button>
+                <button class="btn-mindmap" onclick="collapseAll()">➖ Collapse All</button>
+            </div>
+            <div id="mindmapCanvas" style="width: 100%; height: 600px; background: #0d0d0d; border-radius: 8px;"></div>
+        </div>
+        
+        <div class="footer-info">
+            <p>This mindmap was created using the AI Text Summarizer</p>
+            <p><a href="{{ url_for('role_select') }}">Create your own summaries and mindmaps</a></p>
+        </div>
+    </div>
+    
+    <script>
+        // Mindmap data from backend
+        const mindmapData = {{ mindmap_data | tojson }};
+        
+        let svg = null;
+        let root = null;
+        
+        // Render mindmap on page load
+        document.addEventListener('DOMContentLoaded', function() {
+            if (mindmapData) {
+                renderMindmap(mindmapData);
+            }
+        });
+        
+        function renderMindmap(data) {
+            // Clear previous mindmap
+            d3.select("#mindmapCanvas").selectAll("*").remove();
+            
+            const width = document.getElementById('mindmapCanvas').offsetWidth;
+            const height = 600;
+            
+            // Create SVG
+            svg = d3.select("#mindmapCanvas")
+                .append("svg")
+                .attr("width", width)
+                .attr("height", height)
+                .append("g")
+                .attr("transform", `translate(${width / 2},${height / 2})`);
+            
+            // Create hierarchy
+            root = d3.hierarchy(data);
+            
+            // Create tree layout
+            const treeLayout = d3.tree()
+                .size([2 * Math.PI, Math.min(width, height) / 2 - 100])
+                .separation((a, b) => (a.parent == b.parent ? 1 : 2) / a.depth);
+            
+            treeLayout(root);
+            
+            // Draw links
+            svg.selectAll(".mindmap-link")
+                .data(root.links())
+                .join("path")
+                .attr("class", "mindmap-link")
+                .attr("d", d3.linkRadial()
+                    .angle(d => d.x)
+                    .radius(d => d.y))
+                .style("fill", "none")
+                .style("stroke", "#e50914")
+                .style("stroke-width", 2)
+                .style("opacity", 0.6);
+            
+            // Draw nodes
+            const nodes = svg.selectAll(".mindmap-node")
+                .data(root.descendants())
+                .join("g")
+                .attr("class", "mindmap-node")
+                .attr("transform", d => `
+                    rotate(${d.x * 180 / Math.PI - 90})
+                    translate(${d.y},0)
+                `);
+            
+            nodes.append("circle")
+                .attr("r", 8)
+                .style("fill", d => d.depth === 0 ? "#e50914" : "#fff")
+                .style("stroke", "#e50914")
+                .style("stroke-width", 2);
+            
+            nodes.append("text")
+                .attr("dy", "0.31em")
+                .attr("x", d => d.x < Math.PI === !d.children ? 6 : -6)
+                .attr("text-anchor", d => d.x < Math.PI === !d.children ? "start" : "end")
+                .attr("transform", d => d.x >= Math.PI ? "rotate(180)" : null)
+                .text(d => d.data.name)
+                .style("fill", "#fff")
+                .style("font-size", "14px")
+                .clone(true).lower()
+                .style("stroke", "#000")
+                .style("stroke-width", 3);
+        }
+        
+        function resetMindmap() {
+            if (mindmapData) {
+                renderMindmap(mindmapData);
+            }
+        }
+        
+        function expandAll() {
+            if (root) {
+                root.descendants().forEach(d => {
+                    if (d.children || d._children) {
+                        d.children = d.children || d._children;
+                        d._children = null;
+                    }
+                });
+                renderMindmap(mindmapData);
+            }
+        }
+        
+        function collapseAll() {
+            if (root) {
+                root.descendants().forEach(d => {
+                    if (d.depth > 1 && d.children) {
+                        d._children = d.children;
+                        d.children = null;
+                    }
+                });
+                renderMindmap(mindmapData);
+            }
+        }
+    </script>
+</body>
+</html>

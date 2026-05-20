@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Session Diagnostic</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 50px auto;
+            padding: 20px;
+            background: #f5f5f5;
+        }
+        .card {
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+            margin-bottom: 20px;
+        }
+        .success { color: #28a745; }
+        .error { color: #dc3545; }
+        .warning { color: #ffc107; }
+        button {
+            background: #007bff;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 4px;
+            cursor: pointer;
+            margin: 5px;
+        }
+        button:hover {
+            background: #0056b3;
+        }
+        pre {
+            background: #f8f9fa;
+            padding: 10px;
+            border-radius: 4px;
+            overflow-x: auto;
+        }
+    </style>
+</head>
+<body>
+    <h1>🔍 Session & Add Book Diagnostic</h1>
+    
+    <div class="card">
+        <h2>Session Status</h2>
+        <div id="sessionStatus">Checking...</div>
+    </div>
+    
+    <div class="card">
+        <h2>Test Add Book</h2>
+        <input type="text" id="testBookTitle" placeholder="Enter test book title" style="padding: 8px; width: 300px;">
+        <button onclick="testAddBook()">Test Add Book</button>
+        <div id="addBookResult" style="margin-top: 10px;"></div>
+    </div>
+    
+    <div class="card">
+        <h2>Browser Information</h2>
+        <div id="browserInfo"></div>
+    </div>
+    
+    <div class="card">
+        <h2>Actions</h2>
+        <button onclick="window.location.href='/user_dash'">Go to Dashboard</button>
+        <button onclick="window.location.href='/user_login'">Go to Login</button>
+    </div>
+
+    <script>
+        // Check session status
+        async function checkSession() {
+            try {
+                const response = await fetch('/profile');
+                const data = await response.json();
+                
+                const statusDiv = document.getElementById('sessionStatus');
+                
+                if (response.ok && data.user_id) {
+                    statusDiv.innerHTML = `
+                        <p class="success">✓ Session Active</p>
+                        <pre>${JSON.stringify(data, null, 2)}</pre>
+                    `;
+                } else {
+                    statusDiv.innerHTML = `
+                        <p class="error">✗ No Active Session</p>
+                        <p>Error: ${data.error || 'Unknown error'}</p>
+                        <p><strong>You need to login first!</strong></p>
+                        <button onclick="window.location.href='/user_login'" style="margin-top: 10px;">Go to Login Page</button>
+                    `;
+                }
+            } catch (error) {
+                document.getElementById('sessionStatus').innerHTML = `
+                    <p class="error">✗ Error checking session</p>
+                    <p>${error.message}</p>
+                `;
+            }
+        }
+        
+        // Test add book
+        async function testAddBook() {
+            const title = document.getElementById('testBookTitle').value.trim();
+            const resultDiv = document.getElementById('addBookResult');
+            
+            if (!title) {
+                resultDiv.innerHTML = '<p class="warning">Please enter a book title</p>';
+                return;
+            }
+            
+            resultDiv.innerHTML = '<p>Testing...</p>';
+            
+            try {
+                const response = await fetch('/add_book', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({ book_title: title })
+                });
+                
+                const data = await response.json();
+                
+                if (response.ok) {
+                    resultDiv.innerHTML = `
+                        <p class="success">✓ Book added successfully!</p>
+                        <pre>${JSON.stringify(data, null, 2)}</pre>
+                    `;
+                    document.getElementById('testBookTitle').value = '';
+                } else {
+                    resultDiv.innerHTML = `
+                        <p class="error">✗ Failed to add book</p>
+                        <p>Status: ${response.status}</p>
+                        <pre>${JSON.stringify(data, null, 2)}</pre>
+                    `;
+                }
+            } catch (error) {
+                resultDiv.innerHTML = `
+                    <p class="error">✗ Network error</p>
+                    <p>${error.message}</p>
+                `;
+            }
+        }
+        
+        // Show browser info
+        function showBrowserInfo() {
+            const info = {
+                userAgent: navigator.userAgent,
+                cookiesEnabled: navigator.cookieEnabled,
+                language: navigator.language,
+                onLine: navigator.onLine
+            };
+            
+            document.getElementById('browserInfo').innerHTML = `
+                <pre>${JSON.stringify(info, null, 2)}</pre>
+            `;
+        }
+        
+        // Run checks on load
+        window.onload = function() {
+            checkSession();
+            showBrowserInfo();
+        };
+    </script>
+</body>
+</html>

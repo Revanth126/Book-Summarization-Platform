@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cloud Connection Successful</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background-color: #141414;
+            color: #ffffff;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            margin: 0;
+        }
+        .container {
+            text-align: center;
+            background-color: #1f1f1f;
+            padding: 40px;
+            border-radius: 8px;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.3);
+            max-width: 500px;
+        }
+        h1 {
+            color: #e50914;
+            margin-bottom: 20px;
+        }
+        .success-icon {
+            font-size: 64px;
+            color: #4caf50;
+            margin-bottom: 20px;
+        }
+        p {
+            font-size: 18px;
+            margin-bottom: 10px;
+        }
+        .account-info {
+            background-color: #2a2a2a;
+            padding: 15px;
+            border-radius: 4px;
+            margin: 20px 0;
+        }
+        .btn {
+            display: inline-block;
+            padding: 12px 30px;
+            background-color: #e50914;
+            color: white;
+            text-decoration: none;
+            border-radius: 4px;
+            margin-top: 20px;
+            transition: background-color 0.3s;
+        }
+        .btn:hover {
+            background-color: #b20710;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="success-icon">✓</div>
+        <h1>Connection Successful!</h1>
+        <p>Your {{ service }} account has been connected successfully.</p>
+        
+        {% if account_email %}
+        <div class="account-info">
+            <strong>Connected Account:</strong><br>
+            {{ account_email }}
+        </div>
+        {% endif %}
+        
+        <p>You can now save summaries to and import files from {{ service }}.</p>
+        
+        <a href="/user_dash" class="btn">Return to Dashboard</a>
+        
+        <script>
+            // Auto-close window after 5 seconds if opened as popup
+            if (window.opener) {
+                setTimeout(function() {
+                    window.opener.postMessage({type: 'cloud_connected', service: '{{ service }}'}, '*');
+                    window.close();
+                }, 2000);
+            }
+        </script>
+    </div>
+</body>
+</html>

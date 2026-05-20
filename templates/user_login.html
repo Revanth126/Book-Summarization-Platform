@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>User Login - AI Summarizer</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+    <div class="login-container">
+        <div class="login-form">
+            <h2 class="login-title">Sign In</h2>
+            
+            <div class="form-group">
+                <input type="email" id="email" class="form-input" placeholder="Email">
+            </div>
+            
+            <div class="form-group">
+                <input type="password" id="password" class="form-input" placeholder="Password">
+            </div>
+            
+            <button class="form-button" onclick="loginUser()">Sign In</button>
+            
+            <div id="loginError" class="status-message status-error hidden"></div>
+            
+            <div class="forgot-password-link">
+                <a href="#" onclick="showForgotPassword(); return false;">Forgot Password?</a>
+            </div>
+            
+            <div class="form-divider">New to AI Summarizer?</div>
+            
+            <div class="form-section">
+                <h3 class="section-title">Create Account</h3>
+                
+                <div class="form-group">
+                    <input type="text" id="new_name" class="form-input" placeholder="Full Name">
+                </div>
+                
+                <div class="form-group">
+                    <input type="email" id="new_email" class="form-input" placeholder="Email">
+                </div>
+                
+                <div class="form-group">
+                    <input type="password" id="new_password" class="form-input" placeholder="Password">
+                </div>
+                
+                <button class="form-button" onclick="createUser()">Create Account</button>
+                
+                <div id="createSuccess" class="status-message status-success hidden"></div>
+                <div id="createError" class="status-message status-error hidden"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Forgot Password Modal -->
+    <div id="forgotPasswordModal" class="modal hidden">
+        <div class="modal-content">
+            <span class="close" onclick="closeForgotPassword()">&times;</span>
+            <h2>Reset Password</h2>
+            <p>Enter your email address and we'll send you a link to reset your password.</p>
+            
+            <div class="form-group">
+                <input type="email" id="reset_email" class="form-input" placeholder="Email">
+            </div>
+            
+            <button class="form-button" onclick="requestPasswordReset()">Send Reset Link</button>
+            
+            <div id="resetSuccess" class="status-message status-success hidden"></div>
+            <div id="resetError" class="status-message status-error hidden"></div>
+        </div>
+    </div>
+
+    <!-- Include utility functions for CSRF protection -->
+    <script src="{{ url_for('static', filename='js/utils.js') }}"></script>
+    <script>
+        function showMessage(elementId, message, show = true) {
+            const element = document.getElementById(elementId);
+            if (show && message) {
+                element.textContent = message;
+                element.classList.remove('hidden');
+            } else {
+                element.classList.add('hidden');
+            }
+        }
+
+        async function loginUser() {
+            showMessage('loginError', '', false);
+            
+            const email = document.getElementById('email').value;
+            const password = document.getElementById('password').value;
+            
+            if (!email || !password) {
+                showMessage('loginError', 'Please enter both email and password');
+                return;
+            }
+            
+            try {
+                const data = await submitSecureForm("/user_login_action", { email, password });
+                
+                if (data.error) {
+                    showMessage('loginError', data.error);
+                } else {
+                    window.location.href = data.redirect;
+                }
+            } catch (error) {
+                console.error('Login error:', error);
+                showMessage('loginError', 'Login failed. Please try again.');
+            }
+        }
+
+        async function createUser() {
+            showMessage('createSuccess', '', false);
+            showMessage('createError', '', false);
+            
+            const name = document.getElementById('new_name').value;
+            const email = document.getElementById('new_email').value;
+            const password = document.getElementById('new_password').value;
+            
+            if (!name || !email || !password) {
+                showMessage('createError', 'Please fill in all fields');
+                return;
+            }
+            
+            try {
+                const data = await submitSecureForm("/create_user", { name, email, password });
+                
+                if (data.error) {
+                    showMessage('createError', data.error);
+                } else {
+                    showMessage('createSuccess', 'Account created successfully! Please sign in above.');
+                    document.getElementById('new_name').value = '';
+                    document.getElementById('new_email').value = '';
+                    document.getElementById('new_password').value = '';
+                }
+            } catch (error) {
+                console.error('Registration error:', error);
+                showMessage('createError', 'Registration failed. Please try again.');
+            }
+        }
+
+        function showForgotPassword() {
+            document.getElementById('forgotPasswordModal').classList.remove('hidden');
+            showMessage('resetSuccess', '', false);
+            showMessage('resetError', '', false);
+        }
+
+        function closeForgotPassword() {
+            document.getElementById('forgotPasswordModal').classList.add('hidden');
+            document.getElementById('reset_email').value = '';
+            showMessage('resetSuccess', '', false);
+            showMessage('resetError', '', false);
+        }
+
+        async function requestPasswordReset() {
+            showMessage('resetSuccess', '', false);
+            showMessage('resetError', '', false);
+            
+            const email = document.getElementById('reset_email').value;
+            
+            if (!email) {
+                showMessage('resetError', 'Please enter your email address');
+                return;
+            }
+            
+            try {
+                const data = await submitSecureForm("/forgot_password", { email });
+                
+                if (data.error) {
+                    showMessage('resetError', data.error);
+                } else {
+                    showMessage('resetSuccess', data.message);
+                    // In development, show the reset link
+                    if (data.reset_link) {
+                        showMessage('resetSuccess', data.message + ' (Dev: ' + window.location.origin + data.reset_link + ')');
+                    }
+                    document.getElementById('reset_email').value = '';
+                }
+            } catch (error) {
+                console.error('Password reset error:', error);
+                showMessage('resetError', 'Request failed. Please try again.');
+            }
+        }
+
+        // Enter key support
+        document.addEventListener('keypress', function(e) {
+            if (e.key === 'Enter') {
+                const activeElement = document.activeElement;
+                if (activeElement.id === 'email' || activeElement.id === 'password') {
+                    loginUser();
+                } else if (activeElement.id === 'new_name' || activeElement.id === 'new_email' || activeElement.id === 'new_password') {
+                    createUser();
+                }
+            }
+        });
+    </script>
+</body>
+</html>

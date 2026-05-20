@@ -1,0 +1,4127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin Dashboard - AI Summarizer</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <!-- Chart.js for analytics charts -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <style>
+        /* Admin page needs normal scrolling — override the user-dashboard fixed layout */
+        html, body {
+            overflow: auto !important;
+            height: auto !important;
+            min-height: 100vh;
+        }
+    </style>
+</head>
+<body>
+    <!-- Netflix-style Header -->
+    <header class="netflix-header scrolled">
+        <div class="header-content">
+            <!-- Hamburger Menu Button (Mobile) -->
+            <button class="hamburger-menu" aria-label="Toggle navigation menu" aria-expanded="false">
+                <span></span>
+                <span></span>
+                <span></span>
+            </button>
+            
+            <a href="/" class="logo">AI Summarizer</a>
+            <nav>
+                <ul class="nav-menu" id="navMenu">
+                    <li><a href="/admin_dash">Dashboard</a></li>
+                    <li><a href="#users">Users</a></li>
+                    <li><a href="#books">Books</a></li>
+                    <li><a href="#summaries">Summaries</a></li>
+                </ul>
+            </nav>
+            <div class="user-profile">
+                <button class="theme-toggle" id="themeToggle" data-tooltip="Toggle theme" data-tooltip-position="bottom" aria-label="Toggle between dark and light theme">
+                    <span class="theme-toggle-icon" id="themeIcon">☀️</span>
+                    <span id="themeText">Light</span>
+                </button>
+                <div class="profile-avatar">A</div>
+                <button class="btn btn-logout" onclick="logout()" data-tooltip="Sign out of admin account" data-tooltip-position="bottom">Sign Out</button>
+            </div>
+        </div>
+    </header>
+    
+    <!-- Mobile Menu Overlay -->
+    <div class="mobile-overlay" id="mobileOverlay"></div>
+
+    <!-- Dashboard Content -->
+    <div class="dashboard">
+        <div class="dashboard-header">
+            <h1 class="dashboard-title">Admin Dashboard</h1>
+            <p class="dashboard-subtitle">Manage users, books, and summaries across the platform</p>
+        </div>
+
+        <div class="dashboard-content">
+            <!-- Tab Navigation -->
+            <div class="admin-tabs">
+                <button class="tab-button active" onclick="showTab('analytics')" data-tooltip="View usage analytics and statistics" data-tooltip-position="bottom">📊 Analytics</button>
+                <button class="tab-button" onclick="showTab('users')" data-tooltip="View and manage all user accounts" data-tooltip-position="bottom">👥 Users</button>
+                <button class="tab-button" onclick="showTab('books')" data-tooltip="View all books in the system" data-tooltip-position="bottom">📚 Books</button>
+                <button class="tab-button" onclick="showTab('summaries')" data-tooltip="View all generated summaries" data-tooltip-position="bottom">📄 Summaries</button>
+                <button class="tab-button" onclick="showTab('activity')" data-tooltip="View user activity logs" data-tooltip-position="bottom">📋 Activity Logs</button>
+                <button class="tab-button" onclick="showTab('health')" data-tooltip="Monitor system health and performance" data-tooltip-position="bottom">🏥 System Health</button>
+                <button class="tab-button" onclick="showTab('moderation')" data-tooltip="Moderate user-generated content" data-tooltip-position="bottom">🛡️ Content Moderation</button>
+                <button class="tab-button" onclick="showTab('settings')" data-tooltip="Configure system settings" data-tooltip-position="bottom">⚙️ Settings</button>
+            </div>
+
+            <!-- Analytics Tab - US-025 -->
+            <div id="analyticsTab" class="tab-content">
+                <div class="section-header">
+                    <h2 class="section-title">Usage Analytics</h2>
+                    <div class="analytics-controls">
+                        <select id="timeRangeSelector" onchange="loadAnalytics()" class="time-range-selector" data-tooltip="Select time range for analytics" data-tooltip-position="bottom">
+                            <option value="7d">Last 7 Days</option>
+                            <option value="30d" selected>Last 30 Days</option>
+                            <option value="90d">Last 90 Days</option>
+                            <option value="all">All Time</option>
+                        </select>
+                        <button class="btn btn-export" onclick="exportAnalytics('csv')" data-tooltip="Export analytics as CSV" data-tooltip-position="bottom">
+                            📥 Export CSV
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Metrics Cards -->
+                <div class="metrics-grid">
+                    <div class="metric-card">
+                        <div class="metric-icon">👥</div>
+                        <div class="metric-content">
+                            <div class="metric-label">Total Users</div>
+                            <div class="metric-value" id="totalUsers">-</div>
+                        </div>
+                    </div>
+                    <div class="metric-card">
+                        <div class="metric-icon">✅</div>
+                        <div class="metric-content">
+                            <div class="metric-label">Active Users (30d)</div>
+                            <div class="metric-value" id="activeUsers">-</div>
+                        </div>
+                    </div>
+                    <div class="metric-card">
+                        <div class="metric-icon">📄</div>
+                        <div class="metric-content">
+                            <div class="metric-label">Total Summaries</div>
+                            <div class="metric-value" id="totalSummaries">-</div>
+                        </div>
+                    </div>
+                    <div class="metric-card">
+                        <div class="metric-icon">📚</div>
+                        <div class="metric-content">
+                            <div class="metric-label">Total Books</div>
+                            <div class="metric-value" id="totalBooks">-</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Charts -->
+                <div class="charts-grid">
+                    <div class="chart-container">
+                        <h3 class="chart-title">Users Over Time</h3>
+                        <canvas id="usersChart"></canvas>
+                    </div>
+                    <div class="chart-container">
+                        <h3 class="chart-title">Summaries Per Day</h3>
+                        <canvas id="summariesChart"></canvas>
+                    </div>
+                </div>
+
+                <!-- Most Active Users Table -->
+                <div class="active-users-section">
+                    <h3 class="section-subtitle">Most Active Users</h3>
+                    <table class="data-table" id="activeUsersTable">
+                        <thead>
+                            <tr>
+                                <th>User ID</th>
+                                <th>Name</th>
+                                <th>Email</th>
+                                <th>Books</th>
+                                <th>Summaries</th>
+                                <th>Activity Score</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <!-- Active users will be loaded here -->
+                        </tbody>
+                    </table>
+                </div>
+
+                <!-- Loading State -->
+                <div class="loading hidden" id="analyticsLoading">
+                    <div class="spinner"></div>
+                    Loading analytics...
+                </div>
+            </div>
+
+            <!-- Users Tab -->
+            <div id="usersTab" class="tab-content">
+                <div class="section-header">
+                    <h2 class="section-title">All Users</h2>
+                    <div class="loading hidden" id="usersLoading">
+                        <div class="spinner"></div>
+                        Loading users...
+                    </div>
+                </div>
+                
+                <!-- Bulk Actions Bar - US-024 -->
+                <div class="bulk-actions-bar hidden" id="bulkActionsBar">
+                    <div class="bulk-actions-info">
+                        <span id="selectedCount">0</span> user(s) selected
+                    </div>
+                    <div class="bulk-actions-controls">
+                        <button class="btn-bulk" onclick="bulkDeactivate()" data-tooltip="Deactivate selected users" data-tooltip-position="bottom">
+                            🚫 Deactivate
+                        </button>
+                        <button class="btn-bulk" onclick="bulkChangeRole()" data-tooltip="Change role for selected users" data-tooltip-position="bottom">
+                            👤 Change Role
+                        </button>
+                        <button class="btn-bulk" onclick="bulkExport()" data-tooltip="Export selected users as CSV" data-tooltip-position="bottom">
+                            📥 Export
+                        </button>
+                        <button class="btn-bulk btn-bulk-danger" onclick="bulkDelete()" data-tooltip="Delete selected users" data-tooltip-position="bottom">
+                            🗑️ Delete
+                        </button>
+                        <button class="btn-bulk-cancel" onclick="clearSelection()" data-tooltip="Clear selection" data-tooltip-position="bottom">
+                            ✕ Clear
+                        </button>
+                    </div>
+                </div>
+                
+                <table class="data-table" id="usersTable">
+                    <thead>
+                        <tr>
+                            <th>
+                                <input type="checkbox" id="selectAllUsers" onchange="toggleSelectAll()" data-tooltip="Select all users on this page" data-tooltip-position="right">
+                            </th>
+                            <th>User ID</th>
+                            <th>Name</th>
+                            <th>Email</th>
+                            <th>Role</th>
+                            <th>Status</th>
+                            <th>Books</th>
+                            <th>Summaries</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <!-- Users will be loaded here -->
+                    </tbody>
+                </table>
+                
+                <table class="skeleton-table hidden" id="usersSkeletonLoader">
+                    <thead>
+                        <tr>
+                            <th><input type="checkbox" disabled></th>
+                            <th>User ID</th>
+                            <th>Name</th>
+                            <th>Email</th>
+                            <th>Role</th>
+                            <th>Status</th>
+                            <th>Books</th>
+                            <th>Summaries</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr class="skeleton-table-row">
+                            <td class="skeleton-table-cell"><div class="skeleton skeleton-table-data"></div></td>
+                            <td class="skeleton-table-cell"><div class="skeleton skeleton-table-data"></div></td>
+                            <td class="skeleton-table-cell"><div class="skeleton skeleton-table-data"></div></td>
+                            <td class="skeleton-table-cell"><div class="skeleton skeleton-table-data"></div></td>
+                            <td class="skeleton-table-cell"><div class="skeleton skeleton-table-data"></div></td>
+                            <td class="skeleton-table-cell"><div class="skeleton skeleton-table-data"></div></td>
+                            <td class="skeleton-table-cell"><div class="skeleton skeleton-table-data"></div></td>
+                            <td class="skeleton-table-cell"><div class="skeleton skeleton-table-data"></div></td>
+                            <td class="skeleton-table-cell"><div class="skeleton skeleton-table-data"></div></td>
+                        </tr>
+                        <tr class="skeleton-table-row">
+                            <td class="skeleton-table-cell"><div class="skeleton skeleton-table-data"></div></td>
+                            <td class="skeleton-table-cell"><div class="skeleton skeleton-table-data"></div></td>
+                            <td class="skeleton-table-cell"><div class="skeleton skeleton-table-data"></div></td>
+                            <td class="skeleton-table-cell"><div class="skeleton skeleton-table-data"></div></td>
+                            <td class="skeleton-table-cell"><div class="skeleton skeleton-table-data"></div></td>
+                            <td class="skeleton-table-cell"><div class="skeleton skeleton-table-data"></div></td>
+                            <td class="skeleton-table-cell"><div class="skeleton skeleton-table-data"></div></td>
+                            <td class="skeleton-table-cell"><div class="skeleton skeleton-table-data"></div></td>
+                            <td class="skeleton-table-cell"><div class="skeleton skeleton-table-data"></div></td>
+                        </tr>
+                        <tr class="skeleton-table-row">
+                            <td class="skeleton-table-cell"><div class="skeleton skeleton-table-data"></div></td>
+                            <td class="skeleton-table-cell"><div class="skeleton skeleton-table-data"></div></td>
+                            <td class="skeleton-table-cell"><div class="skeleton skeleton-table-data"></div></td>
+                            <td class="skeleton-table-cell"><div class="skeleton skeleton-table-data"></div></td>
+                            <td class="skeleton-table-cell"><div class="skeleton skeleton-table-data"></div></td>
+                            <td class="skeleton-table-cell"><div class="skeleton skeleton-table-data"></div></td>
+                            <td class="skeleton-table-cell"><div class="skeleton skeleton-table-data"></div></td>
+                            <td class="skeleton-table-cell"><div class="skeleton skeleton-table-data"></div></td>
+                            <td class="skeleton-table-cell"><div class="skeleton skeleton-table-data"></div></td>
+                        </tr>
+                    </tbody>
+                </table>
+                
+                <div class="empty-state hidden" id="emptyUsersState">
+                    <div class="empty-icon">👥</div>
+                    <h3 class="empty-title">No users found</h3>
+                    <p class="empty-description">Users will appear here once they register</p>
+                </div>
+            </div>
+
+            <!-- Books Tab -->
+            <div id="booksTab" class="tab-content hidden">
+                <div class="section-header">
+                    <h2 class="section-title">All Books</h2>
+                    <div class="loading hidden" id="booksLoading">
+                        <div class="spinner"></div>
+                        Loading books...
+                    </div>
+                </div>
+                
+                <table class="data-table" id="booksTable">
+                    <thead>
+                        <tr>
+                            <th>Book ID</th>
+                            <th>Book Title</th>
+                            <th>User ID</th>
+                            <th>User Name</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <!-- Books will be loaded here -->
+                    </tbody>
+                </table>
+                
+                <table class="skeleton-table hidden" id="booksSkeletonLoader">
+                    <thead>
+                        <tr>
+                            <th>Book ID</th>
+                            <th>Book Title</th>
+                            <th>User ID</th>
+                            <th>User Name</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr class="skeleton-table-row">
+                            <td class="skeleton-table-cell"><div class="skeleton skeleton-table-data"></div></td>
+                            <td class="skeleton-table-cell"><div class="skeleton skeleton-table-data"></div></td>
+                            <td class="skeleton-table-cell"><div class="skeleton skeleton-table-data"></div></td>
+                            <td class="skeleton-table-cell"><div class="skeleton skeleton-table-data"></div></td>
+                        </tr>
+                        <tr class="skeleton-table-row">
+                            <td class="skeleton-table-cell"><div class="skeleton skeleton-table-data"></div></td>
+                            <td class="skeleton-table-cell"><div class="skeleton skeleton-table-data"></div></td>
+                            <td class="skeleton-table-cell"><div class="skeleton skeleton-table-data"></div></td>
+                            <td class="skeleton-table-cell"><div class="skeleton skeleton-table-data"></div></td>
+                        </tr>
+                        <tr class="skeleton-table-row">
+                            <td class="skeleton-table-cell"><div class="skeleton skeleton-table-data"></div></td>
+                            <td class="skeleton-table-cell"><div class="skeleton skeleton-table-data"></div></td>
+                            <td class="skeleton-table-cell"><div class="skeleton skeleton-table-data"></div></td>
+                            <td class="skeleton-table-cell"><div class="skeleton skeleton-table-data"></div></td>
+                        </tr>
+                    </tbody>
+                </table>
+                
+                <div class="empty-state hidden" id="emptyBooksState">
+                    <div class="empty-icon">📚</div>
+                    <h3 class="empty-title">No books found</h3>
+                    <p class="empty-description">Books will appear here once users add them</p>
+                </div>
+            </div>
+
+            <!-- Summaries Tab -->
+            <div id="summariesTab" class="tab-content hidden">
+                <div class="section-header">
+                    <h2 class="section-title">All Summaries</h2>
+                    <div class="loading hidden" id="summariesLoading">
+                        <div class="spinner"></div>
+                        Loading summaries...
+                    </div>
+                </div>
+                
+                <table class="data-table" id="summariesTable">
+                    <thead>
+                        <tr>
+                            <th>Summary ID</th>
+                            <th>Book Title</th>
+                            <th>User Name</th>
+                            <th>Type</th>
+                            <th>Summary Text</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <!-- Summaries will be loaded here -->
+                    </tbody>
+                </table>
+                
+                <table class="skeleton-table hidden" id="summariesSkeletonLoader">
+                    <thead>
+                        <tr>
+                            <th>Summary ID</th>
+                            <th>Book Title</th>
+                            <th>User Name</th>
+                            <th>Type</th>
+                            <th>Summary Text</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr class="skeleton-table-row">
+                            <td class="skeleton-table-cell"><div class="skeleton skeleton-table-data"></div></td>
+                            <td class="skeleton-table-cell"><div class="skeleton skeleton-table-data"></div></td>
+                            <td class="skeleton-table-cell"><div class="skeleton skeleton-table-data"></div></td>
+                            <td class="skeleton-table-cell"><div class="skeleton skeleton-table-data"></div></td>
+                            <td class="skeleton-table-cell"><div class="skeleton skeleton-table-data"></div></td>
+                        </tr>
+                        <tr class="skeleton-table-row">
+                            <td class="skeleton-table-cell"><div class="skeleton skeleton-table-data"></div></td>
+                            <td class="skeleton-table-cell"><div class="skeleton skeleton-table-data"></div></td>
+                            <td class="skeleton-table-cell"><div class="skeleton skeleton-table-data"></div></td>
+                            <td class="skeleton-table-cell"><div class="skeleton skeleton-table-data"></div></td>
+                            <td class="skeleton-table-cell"><div class="skeleton skeleton-table-data"></div></td>
+                        </tr>
+                        <tr class="skeleton-table-row">
+                            <td class="skeleton-table-cell"><div class="skeleton skeleton-table-data"></div></td>
+                            <td class="skeleton-table-cell"><div class="skeleton skeleton-table-data"></div></td>
+                            <td class="skeleton-table-cell"><div class="skeleton skeleton-table-data"></div></td>
+                            <td class="skeleton-table-cell"><div class="skeleton skeleton-table-data"></div></td>
+                            <td class="skeleton-table-cell"><div class="skeleton skeleton-table-data"></div></td>
+                        </tr>
+                    </tbody>
+                </table>
+                
+                <div class="empty-state hidden" id="emptySummariesState">
+                    <div class="empty-icon">📄</div>
+                    <h3 class="empty-title">No summaries found</h3>
+                    <p class="empty-description">Summaries will appear here once users generate them</p>
+                </div>
+            </div>
+
+            <!-- Activity Logs Tab - US-026 -->
+            <div id="activityTab" class="tab-content hidden">
+                <div class="section-header">
+                    <h2 class="section-title">Activity Logs</h2>
+                    <div class="activity-controls">
+                        <button class="btn btn-export" onclick="exportActivityLogs()" data-tooltip="Export logs as CSV" data-tooltip-position="bottom">
+                            📥 Export CSV
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Filters -->
+                <div class="activity-filters">
+                    <div class="filter-group">
+                        <input type="text" id="activitySearch" placeholder="Search by user email or action..." class="filter-input" onkeyup="handleActivitySearch(event)">
+                    </div>
+                    <div class="filter-group">
+                        <select id="actionFilter" onchange="loadActivityLogs()" class="filter-select" data-tooltip="Filter by action type" data-tooltip-position="bottom">
+                            <option value="">All Actions</option>
+                            <!-- Action types will be loaded dynamically -->
+                        </select>
+                    </div>
+                    <div class="filter-group">
+                        <input type="date" id="dateFrom" onchange="loadActivityLogs()" class="filter-input" data-tooltip="Filter from date" data-tooltip-position="bottom">
+                    </div>
+                    <div class="filter-group">
+                        <input type="date" id="dateTo" onchange="loadActivityLogs()" class="filter-input" data-tooltip="Filter to date" data-tooltip-position="bottom">
+                    </div>
+                    <div class="filter-group">
+                        <button class="btn btn-secondary" onclick="clearActivityFilters()" data-tooltip="Clear all filters" data-tooltip-position="bottom">
+                            Clear Filters
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Activity Logs Table -->
+                <table class="data-table" id="activityLogsTable">
+                    <thead>
+                        <tr>
+                            <th>Log ID</th>
+                            <th>User</th>
+                            <th>Action</th>
+                            <th>Entity</th>
+                            <th>IP Address</th>
+                            <th>Timestamp</th>
+                            <th>Details</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <!-- Activity logs will be loaded here -->
+                    </tbody>
+                </table>
+
+                <!-- Pagination -->
+                <div class="pagination-container" id="activityPagination">
+                    <!-- Pagination will be loaded here -->
+                </div>
+
+                <!-- Loading State -->
+                <div class="loading hidden" id="activityLoading">
+                    <div class="spinner"></div>
+                    Loading activity logs...
+                </div>
+
+                <!-- Empty State -->
+                <div class="empty-state hidden" id="emptyActivityState">
+                    <div class="empty-icon">📋</div>
+                    <h3 class="empty-title">No activity logs found</h3>
+                    <p class="empty-description">Activity logs will appear here as users perform actions</p>
+                </div>
+            </div>
+
+            <!-- System Health Tab - US-027 -->
+            <div id="healthTab" class="tab-content hidden">
+                <div class="section-header">
+                    <h2 class="section-title">System Health Monitoring</h2>
+                    <div class="health-controls">
+                        <button class="btn btn-primary" onclick="loadSystemHealth()" data-tooltip="Refresh health status" data-tooltip-position="bottom">
+                            🔄 Refresh
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Overall Status Banner -->
+                <div class="health-status-banner" id="healthStatusBanner">
+                    <div class="status-icon" id="overallStatusIcon">⏳</div>
+                    <div class="status-content">
+                        <h3 class="status-title" id="overallStatusTitle">Checking system health...</h3>
+                        <p class="status-description" id="overallStatusDescription">Please wait while we check all system components</p>
+                    </div>
+                </div>
+
+                <!-- Alerts Section -->
+                <div class="health-alerts" id="healthAlerts" style="display: none;">
+                    <h3 class="alerts-title">⚠️ Active Alerts</h3>
+                    <div class="alerts-list" id="alertsList">
+                        <!-- Alerts will be loaded here -->
+                    </div>
+                </div>
+
+                <!-- Health Metrics Grid -->
+                <div class="health-metrics-grid">
+                    <!-- Server Status -->
+                    <div class="health-card">
+                        <div class="health-card-header">
+                            <h3 class="health-card-title">🖥️ Server Status</h3>
+                            <span class="health-badge" id="serverStatusBadge">-</span>
+                        </div>
+                        <div class="health-card-body">
+                            <div class="health-metric">
+                                <span class="metric-label">Uptime:</span>
+                                <span class="metric-value" id="serverUptime">-</span>
+                            </div>
+                            <div class="health-metric">
+                                <span class="metric-label">Last Check:</span>
+                                <span class="metric-value" id="serverTimestamp">-</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Database Status -->
+                    <div class="health-card">
+                        <div class="health-card-header">
+                            <h3 class="health-card-title">💾 Database</h3>
+                            <span class="health-badge" id="databaseStatusBadge">-</span>
+                        </div>
+                        <div class="health-card-body">
+                            <div class="health-metric">
+                                <span class="metric-label">Response Time:</span>
+                                <span class="metric-value" id="dbResponseTime">-</span>
+                            </div>
+                            <div class="health-metric">
+                                <span class="metric-label">Users:</span>
+                                <span class="metric-value" id="dbUsersCount">-</span>
+                            </div>
+                            <div class="health-metric">
+                                <span class="metric-label">Books:</span>
+                                <span class="metric-value" id="dbBooksCount">-</span>
+                            </div>
+                            <div class="health-metric">
+                                <span class="metric-label">Summaries:</span>
+                                <span class="metric-value" id="dbSummariesCount">-</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- AI Model Status -->
+                    <div class="health-card">
+                        <div class="health-card-header">
+                            <h3 class="health-card-title">🤖 AI Model</h3>
+                            <span class="health-badge" id="aiModelStatusBadge">-</span>
+                        </div>
+                        <div class="health-card-body">
+                            <div class="health-metric">
+                                <span class="metric-label">Model:</span>
+                                <span class="metric-value" id="aiModelName">-</span>
+                            </div>
+                            <div class="health-metric">
+                                <span class="metric-label">Status:</span>
+                                <span class="metric-value" id="aiModelStatus">-</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Disk Usage -->
+                    <div class="health-card">
+                        <div class="health-card-header">
+                            <h3 class="health-card-title">💿 Disk Usage</h3>
+                            <span class="health-badge" id="diskStatusBadge">-</span>
+                        </div>
+                        <div class="health-card-body">
+                            <div class="health-metric">
+                                <span class="metric-label">Total:</span>
+                                <span class="metric-value" id="diskTotal">-</span>
+                            </div>
+                            <div class="health-metric">
+                                <span class="metric-label">Used:</span>
+                                <span class="metric-value" id="diskUsed">-</span>
+                            </div>
+                            <div class="health-metric">
+                                <span class="metric-label">Free:</span>
+                                <span class="metric-value" id="diskFree">-</span>
+                            </div>
+                            <div class="health-progress">
+                                <div class="progress-bar">
+                                    <div class="progress-fill" id="diskProgressFill" style="width: 0%"></div>
+                                </div>
+                                <span class="progress-label" id="diskUsagePercent">0%</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Memory Usage -->
+                    <div class="health-card">
+                        <div class="health-card-header">
+                            <h3 class="health-card-title">🧠 Memory Usage</h3>
+                            <span class="health-badge" id="memoryStatusBadge">-</span>
+                        </div>
+                        <div class="health-card-body">
+                            <div class="health-metric">
+                                <span class="metric-label">Total:</span>
+                                <span class="metric-value" id="memoryTotal">-</span>
+                            </div>
+                            <div class="health-metric">
+                                <span class="metric-label">Used:</span>
+                                <span class="metric-value" id="memoryUsed">-</span>
+                            </div>
+                            <div class="health-metric">
+                                <span class="metric-label">Free:</span>
+                                <span class="metric-value" id="memoryFree">-</span>
+                            </div>
+                            <div class="health-progress">
+                                <div class="progress-bar">
+                                    <div class="progress-fill" id="memoryProgressFill" style="width: 0%"></div>
+                                </div>
+                                <span class="progress-label" id="memoryUsagePercent">0%</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- CPU Usage -->
+                    <div class="health-card">
+                        <div class="health-card-header">
+                            <h3 class="health-card-title">⚡ CPU Usage</h3>
+                            <span class="health-badge" id="cpuStatusBadge">-</span>
+                        </div>
+                        <div class="health-card-body">
+                            <div class="health-metric">
+                                <span class="metric-label">Current Usage:</span>
+                                <span class="metric-value" id="cpuUsage">-</span>
+                            </div>
+                            <div class="health-progress">
+                                <div class="progress-bar">
+                                    <div class="progress-fill" id="cpuProgressFill" style="width: 0%"></div>
+                                </div>
+                                <span class="progress-label" id="cpuUsagePercent">0%</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Error Rate Section -->
+                <div class="health-section">
+                    <h3 class="section-subtitle">📊 Error Rate (Last 24 Hours)</h3>
+                    <div class="error-rate-card">
+                        <div class="error-rate-stats">
+                            <div class="error-stat">
+                                <span class="stat-label">Total Actions:</span>
+                                <span class="stat-value" id="errorTotalActions">-</span>
+                            </div>
+                            <div class="error-stat">
+                                <span class="stat-label">Errors:</span>
+                                <span class="stat-value" id="errorCount">-</span>
+                            </div>
+                            <div class="error-stat">
+                                <span class="stat-label">Error Rate:</span>
+                                <span class="stat-value" id="errorRate">-</span>
+                            </div>
+                        </div>
+                        <div class="recent-errors" id="recentErrorsSection" style="display: none;">
+                            <h4 class="errors-title">Recent Errors:</h4>
+                            <div class="errors-list" id="recentErrorsList">
+                                <!-- Recent errors will be loaded here -->
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Loading State -->
+                <div class="loading hidden" id="healthLoading">
+                    <div class="spinner"></div>
+                    Loading system health...
+                </div>
+            </div>
+
+            <!-- Content Moderation Tab - US-028 -->
+            <div id="moderationTab" class="tab-content hidden">
+                <div class="section-header">
+                    <h2 class="section-title">Content Moderation</h2>
+                    <div class="moderation-controls">
+                        <select id="contentTypeFilter" onchange="loadModerationContent()" class="filter-select" data-tooltip="Filter by content type" data-tooltip-position="bottom">
+                            <option value="">All Content</option>
+                            <option value="book">Books Only</option>
+                            <option value="summary">Summaries Only</option>
+                        </select>
+                        <label class="checkbox-label">
+                            <input type="checkbox" id="flaggedOnlyFilter" onchange="loadModerationContent()">
+                            <span>Flagged Only</span>
+                        </label>
+                        <button class="btn btn-primary" onclick="loadModerationContent()" data-tooltip="Refresh content list" data-tooltip-position="bottom">
+                            🔄 Refresh
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Flagged Content Summary -->
+                <div class="flagged-summary" id="flaggedSummary" style="display: none;">
+                    <div class="alert alert-warning">
+                        <strong>⚠️ <span id="flaggedCount">0</span> items flagged</strong> - Review and take action on flagged content
+                    </div>
+                </div>
+
+                <!-- Content Table -->
+                <div class="table-container">
+                    <table class="admin-table">
+                        <thead>
+                            <tr>
+                                <th>Type</th>
+                                <th>Title</th>
+                                <th>Owner</th>
+                                <th>Created</th>
+                                <th>Status</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="moderationContentList">
+                            <tr>
+                                <td colspan="6" class="text-center">Loading content...</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <!-- Pagination -->
+                <div class="pagination" id="moderationPagination" style="display: none;">
+                    <button class="btn btn-secondary" id="moderationPrevBtn" onclick="changeModerationPage(-1)" disabled>
+                        ← Previous
+                    </button>
+                    <span class="pagination-info" id="moderationPageInfo">Page 1 of 1</span>
+                    <button class="btn btn-secondary" id="moderationNextBtn" onclick="changeModerationPage(1)" disabled>
+                        Next →
+                    </button>
+                </div>
+
+                <!-- Loading State -->
+                <div class="loading hidden" id="moderationLoading">
+                    <div class="spinner"></div>
+                    Loading content...
+                </div>
+            </div>
+
+            <!-- System Settings Tab - US-029 -->
+            <div id="settingsTab" class="tab-content hidden">
+                <div class="section-header">
+                    <h2 class="section-title">System Settings</h2>
+                    <div class="settings-controls">
+                        <button class="btn btn-secondary" onclick="viewSettingsHistory()" data-tooltip="View settings change history" data-tooltip-position="bottom">
+                            📜 History
+                        </button>
+                        <button class="btn btn-secondary" onclick="exportSettings()" data-tooltip="Export settings as JSON" data-tooltip-position="bottom">
+                            📥 Export
+                        </button>
+                        <button class="btn btn-secondary" onclick="openImportModal()" data-tooltip="Import settings from JSON" data-tooltip-position="bottom">
+                            📤 Import
+                        </button>
+                        <button class="btn btn-primary" onclick="saveSettings()" data-tooltip="Save all changes" data-tooltip-position="bottom">
+                            💾 Save Changes
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Settings Sections -->
+                <div class="settings-container">
+                    <!-- General Settings -->
+                    <div class="settings-section">
+                        <h3 class="settings-section-title">⚙️ General Settings</h3>
+                        <div class="settings-grid" id="generalSettings">
+                            <!-- Settings will be loaded here -->
+                        </div>
+                    </div>
+
+                    <!-- Security Settings -->
+                    <div class="settings-section">
+                        <h3 class="settings-section-title">🔒 Security Settings</h3>
+                        <div class="settings-grid" id="securitySettings">
+                            <!-- Settings will be loaded here -->
+                        </div>
+                    </div>
+
+                    <!-- AI Model Settings -->
+                    <div class="settings-section">
+                        <h3 class="settings-section-title">🤖 AI Model Settings</h3>
+                        <div class="settings-grid" id="aiSettings">
+                            <!-- Settings will be loaded here -->
+                        </div>
+                    </div>
+
+                    <!-- Email Settings -->
+                    <div class="settings-section">
+                        <h3 class="settings-section-title">📧 Email Settings</h3>
+                        <div class="settings-grid" id="emailSettings">
+                            <!-- Settings will be loaded here -->
+                        </div>
+                    </div>
+
+                    <!-- Storage Settings -->
+                    <div class="settings-section">
+                        <h3 class="settings-section-title">💾 Storage Settings</h3>
+                        <div class="settings-grid" id="storageSettings">
+                            <!-- Settings will be loaded here -->
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Loading State -->
+                <div class="loading hidden" id="settingsLoading">
+                    <div class="spinner"></div>
+                    Loading settings...
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Flag Content Modal -->
+    <div id="flagContentModal" class="modal hidden">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>Flag Content</h3>
+                <button class="modal-close" onclick="closeFlagModal()">&times;</button>
+            </div>
+            <div class="modal-body">
+                <p>Please provide a reason for flagging this content:</p>
+                <textarea id="flagReason" rows="4" placeholder="Enter reason for flagging..." class="form-input"></textarea>
+                <input type="hidden" id="flagContentId">
+                <input type="hidden" id="flagContentType">
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary" onclick="closeFlagModal()">Cancel</button>
+                <button class="btn btn-danger" onclick="confirmFlagContent()">Flag Content</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Delete Content Modal -->
+    <div id="deleteContentModal" class="modal hidden">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>Delete Content</h3>
+                <button class="modal-close" onclick="closeDeleteContentModal()">&times;</button>
+            </div>
+            <div class="modal-body">
+                <p class="warning-text">⚠️ Are you sure you want to delete this content?</p>
+                <p>This action cannot be undone. The content owner will be notified.</p>
+                <input type="hidden" id="deleteContentId">
+                <input type="hidden" id="deleteContentType">
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary" onclick="closeDeleteContentModal()">Cancel</button>
+                <button class="btn btn-danger" onclick="confirmDeleteContent()">Delete Content</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Import Settings Modal -->
+    <div id="importSettingsModal" class="modal hidden">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>Import Settings</h3>
+                <button class="modal-close" onclick="closeImportModal()">&times;</button>
+            </div>
+            <div class="modal-body">
+                <p>Paste your settings JSON below:</p>
+                <textarea id="importSettingsJson" rows="10" placeholder='{"general": {"site_name": "..."}, ...}' class="form-input"></textarea>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary" onclick="closeImportModal()">Cancel</button>
+                <button class="btn btn-primary" onclick="confirmImportSettings()">Import Settings</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Settings History Modal -->
+    <div id="settingsHistoryModal" class="modal hidden">
+        <div class="modal-content modal-large">
+            <div class="modal-header">
+                <h3>Settings Change History</h3>
+                <button class="modal-close" onclick="closeHistoryModal()">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="table-container">
+                    <table class="admin-table">
+                        <thead>
+                            <tr>
+                                <th>Setting</th>
+                                <th>Old Value</th>
+                                <th>New Value</th>
+                                <th>Changed By</th>
+                                <th>Changed At</th>
+                            </tr>
+                        </thead>
+                        <tbody id="settingsHistoryList">
+                            <tr>
+                                <td colspan="5" class="text-center">Loading history...</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary" onclick="closeHistoryModal()">Close</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Keyboard Shortcuts Help Icon -->
+    <div class="keyboard-help-icon" onclick="openKeyboardShortcutsModal()" title="Keyboard Shortcuts (Press ?)">
+        ?
+    </div>
+
+    <script src="{{ url_for('static', filename='js/mobile-menu.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/keyboard-shortcuts.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/theme-toggle.js') }}"></script>
+    <script>
+        let currentTab = 'users';
+
+        // Utility functions
+        function showElement(elementId, show = true) {
+            const element = document.getElementById(elementId);
+            if (show) {
+                element.classList.remove('hidden');
+            } else {
+                element.classList.add('hidden');
+            }
+        }
+
+        function showLoading(tab, show = true) {
+            showElement(`${tab}Loading`, show);
+        }
+
+        function showEmptyState(tab, show = true) {
+            showElement(`empty${tab.charAt(0).toUpperCase() + tab.slice(1)}State`, show);
+        }
+
+        // Tab switching
+        function showTab(tab) {
+            // Hide all tabs
+            document.getElementById('analyticsTab').classList.add('hidden');
+            document.getElementById('usersTab').classList.add('hidden');
+            document.getElementById('booksTab').classList.add('hidden');
+            document.getElementById('summariesTab').classList.add('hidden');
+            document.getElementById('activityTab').classList.add('hidden');
+            document.getElementById('healthTab').classList.add('hidden');
+            document.getElementById('moderationTab').classList.add('hidden');
+            document.getElementById('settingsTab').classList.add('hidden');
+            
+            // Remove active class from all buttons
+            document.querySelectorAll('.tab-button').forEach(btn => btn.classList.remove('active'));
+            
+            // Show selected tab
+            document.getElementById(`${tab}Tab`).classList.remove('hidden');
+            event.target.classList.add('active');
+            
+            currentTab = tab;
+            
+            // Load data for the selected tab
+            if (tab === 'analytics') {
+                loadAnalytics();
+            } else if (tab === 'users') {
+                loadUsers();
+            } else if (tab === 'books') {
+                loadBooks();
+            } else if (tab === 'summaries') {
+                loadSummaries();
+            } else if (tab === 'activity') {
+                loadActivityLogs();
+            } else if (tab === 'health') {
+                loadSystemHealth();
+            } else if (tab === 'moderation') {
+                loadModerationContent();
+            } else if (tab === 'settings') {
+                loadSettings();
+            }
+        }
+
+        // Load users data
+        function loadUsers() {
+            showLoading('users', true);
+            showEmptyState('users', false);
+            
+            // Show skeleton loader, hide table
+            showElement('usersSkeletonLoader', true);
+            showElement('usersTable', false);
+            
+            fetch('/admin/users/details')
+                .then(res => res.json())
+                .then(data => {
+                    showLoading('users', false);
+                    
+                    // Hide skeleton loader, show table
+                    showElement('usersSkeletonLoader', false);
+                    showElement('usersTable', true);
+                    
+                    if (data.users && data.users.length > 0) {
+                        const tbody = document.querySelector('#usersTable tbody');
+                        tbody.innerHTML = data.users.map(user => `
+                            <tr>
+                                <td><input type="checkbox" class="user-checkbox" value="${user.user_id}" onchange="updateBulkActionsBar()"></td>
+                                <td>${user.user_id}</td>
+                                <td>${user.name}</td>
+                                <td>${user.email}</td>
+                                <td><span class="role-badge ${user.role}">${user.role}</span></td>
+                                <td><span class="status-badge ${user.is_active ? 'active' : 'inactive'}">${user.is_active ? 'Active' : 'Inactive'}</span></td>
+                                <td>${user.book_count || 0}</td>
+                                <td>${user.summary_count || 0}</td>
+                                <td>
+                                    <button class="btn-action btn-edit" onclick="editUser(${user.user_id})" title="Edit user">✏️</button>
+                                    ${user.is_active ? 
+                                        `<button class="btn-action btn-deactivate" onclick="deactivateUser(${user.user_id})" title="Deactivate user">🚫</button>` :
+                                        `<button class="btn-action btn-activate" onclick="activateUser(${user.user_id})" title="Activate user">✅</button>`
+                                    }
+                                    <button class="btn-action btn-reset" onclick="resetUserPassword(${user.user_id})" title="Reset password">🔑</button>
+                                    <button class="btn-action btn-delete" onclick="deleteUser(${user.user_id})" title="Delete user">🗑️</button>
+                                </td>
+                            </tr>
+                        `).join('');
+                        showEmptyState('users', false);
+                    } else {
+                        showElement('usersTable', false);
+                        showEmptyState('users', true);
+                    }
+                })
+                .catch(() => {
+                    showLoading('users', false);
+                    showElement('usersSkeletonLoader', false);
+                    showElement('usersTable', false);
+                    showEmptyState('users', true);
+                });
+        }
+
+        // Edit user function
+        function editUser(userId) {
+            // Fetch user details
+            fetch(`/admin/users/details?user_id=${userId}`)
+                .then(res => res.json())
+                .then(data => {
+                    const user = data.user;
+                    
+                    // Create modal
+                    const modal = document.createElement('div');
+                    modal.className = 'modal-overlay';
+                    modal.innerHTML = `
+                        <div class="modal-content">
+                            <div class="modal-header">
+                                <h2>Edit User</h2>
+                                <button class="modal-close" onclick="this.closest('.modal-overlay').remove()">×</button>
+                            </div>
+                            <div class="modal-body">
+                                <div class="form-group">
+                                    <label>Name</label>
+                                    <input type="text" id="editUserName" value="${user.name}" class="form-input">
+                                </div>
+                                <div class="form-group">
+                                    <label>Email</label>
+                                    <input type="email" id="editUserEmail" value="${user.email}" class="form-input">
+                                </div>
+                                <div class="form-group">
+                                    <label>Role</label>
+                                    <select id="editUserRole" class="form-input">
+                                        <option value="user" ${user.role === 'user' ? 'selected' : ''}>User</option>
+                                        <option value="admin" ${user.role === 'admin' ? 'selected' : ''}>Admin</option>
+                                    </select>
+                                </div>
+                            </div>
+                            <div class="modal-footer">
+                                <button class="btn btn-secondary" onclick="this.closest('.modal-overlay').remove()">Cancel</button>
+                                <button class="btn btn-primary" onclick="saveUserEdit(${userId})">Save Changes</button>
+                            </div>
+                        </div>
+                    `;
+                    
+                    document.body.appendChild(modal);
+                })
+                .catch(err => {
+                    alert('Failed to load user details');
+                });
+        }
+
+        // Save user edit
+        function saveUserEdit(userId) {
+            const name = document.getElementById('editUserName').value;
+            const email = document.getElementById('editUserEmail').value;
+            const role = document.getElementById('editUserRole').value;
+            
+            if (!name || !email) {
+                alert('Name and email are required');
+                return;
+            }
+            
+            fetch(`/admin/users/${userId}`, {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ name, email, role })
+            })
+            .then(res => res.json())
+            .then(data => {
+                if (data.error) {
+                    alert(data.error);
+                } else {
+                    alert('User updated successfully');
+                    document.querySelector('.modal-overlay').remove();
+                    loadUsers();
+                }
+            })
+            .catch(() => {
+                alert('Failed to update user');
+            });
+        }
+
+        // Deactivate user
+        function deactivateUser(userId) {
+            if (!confirm('Are you sure you want to deactivate this user? They will not be able to log in.')) {
+                return;
+            }
+            
+            fetch(`/admin/users/${userId}/deactivate`, {
+                method: 'POST'
+            })
+            .then(res => res.json())
+            .then(data => {
+                if (data.error) {
+                    alert(data.error);
+                } else {
+                    alert('User deactivated successfully');
+                    loadUsers();
+                }
+            })
+            .catch(() => {
+                alert('Failed to deactivate user');
+            });
+        }
+
+        // Activate user
+        function activateUser(userId) {
+            if (!confirm('Are you sure you want to activate this user?')) {
+                return;
+            }
+            
+            fetch(`/admin/users/${userId}/activate`, {
+                method: 'POST'
+            })
+            .then(res => res.json())
+            .then(data => {
+                if (data.error) {
+                    alert(data.error);
+                } else {
+                    alert('User activated successfully');
+                    loadUsers();
+                }
+            })
+            .catch(() => {
+                alert('Failed to activate user');
+            });
+        }
+
+        // Reset user password
+        function resetUserPassword(userId) {
+            const newPassword = prompt('Enter new password for user (minimum 8 characters):');
+            
+            if (!newPassword) {
+                return;
+            }
+            
+            if (newPassword.length < 8) {
+                alert('Password must be at least 8 characters long');
+                return;
+            }
+            
+            if (!confirm('Are you sure you want to reset this user\'s password?')) {
+                return;
+            }
+            
+            fetch(`/admin/users/${userId}/reset_password`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ new_password: newPassword })
+            })
+            .then(res => res.json())
+            .then(data => {
+                if (data.error) {
+                    alert(data.error);
+                } else {
+                    alert('Password reset successfully');
+                }
+            })
+            .catch(() => {
+                alert('Failed to reset password');
+            });
+        }
+
+        // Delete user - US-023
+        function deleteUser(userId) {
+            // First, get deletion info
+            fetch(`/admin/users/${userId}/deletion-info`)
+                .then(res => res.json())
+                .then(data => {
+                    if (data.error) {
+                        alert(data.error);
+                        return;
+                    }
+                    
+                    const user = data.user;
+                    const info = data.deletion_info;
+                    
+                    // Create confirmation modal
+                    const modal = document.createElement('div');
+                    modal.className = 'modal-overlay';
+                    modal.innerHTML = `
+                        <div class="modal-content">
+                            <div class="modal-header">
+                                <h2>⚠️ Delete User</h2>
+                                <button class="modal-close" onclick="this.closest('.modal-overlay').remove()">×</button>
+                            </div>
+                            <div class="modal-body">
+                                <p><strong>Are you sure you want to delete this user?</strong></p>
+                                <div style="margin: 15px 0; padding: 15px; background: rgba(229, 9, 20, 0.1); border-left: 3px solid #e50914; border-radius: 4px;">
+                                    <p><strong>User:</strong> ${user.name} (${user.email})</p>
+                                    <p><strong>Role:</strong> ${user.role}</p>
+                                </div>
+                                
+                                <div style="margin: 15px 0; padding: 15px; background: rgba(255, 255, 255, 0.05); border-radius: 4px;">
+                                    <p><strong>This will delete:</strong></p>
+                                    <ul style="margin: 10px 0; padding-left: 20px;">
+                                        <li>${info.book_count || 0} books</li>
+                                        <li>${info.summary_count || 0} summaries</li>
+                                        <li>${info.quiz_count || 0} quizzes</li>
+                                        <li>${info.favorite_count || 0} favorites</li>
+                                        <li>${info.shared_link_count || 0} shared links</li>
+                                    </ul>
+                                </div>
+                                
+                                <div class="form-group" style="margin-top: 20px;">
+                                    <label><strong>Delete Type:</strong></label>
+                                    <div style="margin-top: 10px;">
+                                        <label style="display: block; margin-bottom: 10px; cursor: pointer;">
+                                            <input type="radio" name="deleteType" value="soft" checked style="margin-right: 8px;">
+                                            <strong>Soft Delete</strong> - Mark as deleted but keep data (can be restored)
+                                        </label>
+                                        <label style="display: block; cursor: pointer;">
+                                            <input type="radio" name="deleteType" value="hard" style="margin-right: 8px;">
+                                            <strong>Hard Delete</strong> - Permanently remove all data (cannot be undone)
+                                        </label>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="modal-footer">
+                                <button class="btn btn-secondary" onclick="this.closest('.modal-overlay').remove()">Cancel</button>
+                                <button class="btn btn-danger" onclick="confirmDeleteUser(${userId})">Delete User</button>
+                            </div>
+                        </div>
+                    `;
+                    
+                    document.body.appendChild(modal);
+                })
+                .catch(err => {
+                    alert('Failed to load user deletion info');
+                });
+        }
+
+        // Confirm and execute user deletion
+        function confirmDeleteUser(userId) {
+            const deleteType = document.querySelector('input[name="deleteType"]:checked').value;
+            
+            // Final confirmation for hard delete
+            if (deleteType === 'hard') {
+                if (!confirm('⚠️ FINAL WARNING: Hard delete is PERMANENT and cannot be undone. Are you absolutely sure?')) {
+                    return;
+                }
+            }
+            
+            fetch(`/admin/users/${userId}?type=${deleteType}`, {
+                method: 'DELETE'
+            })
+            .then(res => res.json())
+            .then(data => {
+                if (data.error) {
+                    alert(data.error);
+                } else {
+                    alert(data.message);
+                    document.querySelector('.modal-overlay').remove();
+                    loadUsers();
+                }
+            })
+            .catch(() => {
+                alert('Failed to delete user');
+            });
+        }
+
+        // ============================================================================
+        // BULK OPERATIONS FUNCTIONS - US-024
+        // ============================================================================
+
+        // Update bulk actions bar visibility and count
+        function updateBulkActionsBar() {
+            const checkboxes = document.querySelectorAll('.user-checkbox:checked');
+            const count = checkboxes.length;
+            const bulkBar = document.getElementById('bulkActionsBar');
+            const selectedCountSpan = document.getElementById('selectedCount');
+            
+            if (count > 0) {
+                bulkBar.classList.remove('hidden');
+                selectedCountSpan.textContent = count;
+            } else {
+                bulkBar.classList.add('hidden');
+            }
+        }
+
+        // Get selected user IDs
+        function getSelectedUserIds() {
+            const checkboxes = document.querySelectorAll('.user-checkbox:checked');
+            return Array.from(checkboxes).map(cb => parseInt(cb.value));
+        }
+
+        // Clear selection
+        function clearSelection() {
+            const checkboxes = document.querySelectorAll('.user-checkbox');
+            checkboxes.forEach(cb => cb.checked = false);
+            updateBulkActionsBar();
+        }
+
+        // Bulk deactivate users
+        function bulkDeactivate() {
+            const userIds = getSelectedUserIds();
+            
+            if (userIds.length === 0) {
+                alert('No users selected');
+                return;
+            }
+            
+            if (!confirm(`Are you sure you want to deactivate ${userIds.length} user(s)? They will not be able to log in.`)) {
+                return;
+            }
+            
+            // Show progress indicator
+            showBulkProgress('Deactivating users...', 0);
+            
+            fetch('/admin/users/bulk', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    action: 'deactivate',
+                    user_ids: userIds
+                })
+            })
+            .then(res => res.json())
+            .then(data => {
+                hideBulkProgress();
+                
+                if (data.error) {
+                    alert(data.error);
+                } else {
+                    showBulkResults(data.results, 'deactivate');
+                    clearSelection();
+                    loadUsers();
+                }
+            })
+            .catch(() => {
+                hideBulkProgress();
+                alert('Failed to deactivate users');
+            });
+        }
+
+        // Bulk change role
+        function bulkChangeRole() {
+            const userIds = getSelectedUserIds();
+            
+            if (userIds.length === 0) {
+                alert('No users selected');
+                return;
+            }
+            
+            // Create modal for role selection
+            const modal = document.createElement('div');
+            modal.className = 'modal-overlay';
+            modal.innerHTML = `
+                <div class="modal-content">
+                    <div class="modal-header">
+                        <h2>Change Role for ${userIds.length} User(s)</h2>
+                        <button class="modal-close" onclick="this.closest('.modal-overlay').remove()">×</button>
+                    </div>
+                    <div class="modal-body">
+                        <div class="form-group">
+                            <label><strong>Select New Role:</strong></label>
+                            <select id="bulkNewRole" class="form-input">
+                                <option value="user">User</option>
+                                <option value="admin">Admin</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button class="btn btn-secondary" onclick="this.closest('.modal-overlay').remove()">Cancel</button>
+                        <button class="btn btn-primary" onclick="executeBulkChangeRole()">Change Role</button>
+                    </div>
+                </div>
+            `;
+            
+            document.body.appendChild(modal);
+        }
+
+        // Execute bulk role change
+        function executeBulkChangeRole() {
+            const userIds = getSelectedUserIds();
+            const newRole = document.getElementById('bulkNewRole').value;
+            
+            // Close modal
+            document.querySelector('.modal-overlay').remove();
+            
+            // Show progress indicator
+            showBulkProgress('Changing roles...', 0);
+            
+            fetch('/admin/users/bulk', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    action: 'change_role',
+                    user_ids: userIds,
+                    new_role: newRole
+                })
+            })
+            .then(res => res.json())
+            .then(data => {
+                hideBulkProgress();
+                
+                if (data.error) {
+                    alert(data.error);
+                } else {
+                    showBulkResults(data.results, 'change role');
+                    clearSelection();
+                    loadUsers();
+                }
+            })
+            .catch(() => {
+                hideBulkProgress();
+                alert('Failed to change roles');
+            });
+        }
+
+        // Bulk export users
+        function bulkExport() {
+            const userIds = getSelectedUserIds();
+            
+            if (userIds.length === 0) {
+                alert('No users selected');
+                return;
+            }
+            
+            // Show progress indicator
+            showBulkProgress('Exporting users...', 0);
+            
+            fetch('/admin/users/bulk', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    action: 'export',
+                    user_ids: userIds
+                })
+            })
+            .then(res => {
+                hideBulkProgress();
+                
+                if (res.headers.get('Content-Type') === 'text/csv') {
+                    // Download the CSV file
+                    return res.blob().then(blob => {
+                        const url = window.URL.createObjectURL(blob);
+                        const a = document.createElement('a');
+                        a.href = url;
+                        a.download = 'users_export.csv';
+                        document.body.appendChild(a);
+                        a.click();
+                        document.body.removeChild(a);
+                        window.URL.revokeObjectURL(url);
+                        
+                        alert(`Successfully exported ${userIds.length} user(s)`);
+                        clearSelection();
+                    });
+                } else {
+                    return res.json().then(data => {
+                        if (data.error) {
+                            alert(data.error);
+                        }
+                    });
+                }
+            })
+            .catch(() => {
+                hideBulkProgress();
+                alert('Failed to export users');
+            });
+        }
+
+        // Bulk delete users
+        function bulkDelete() {
+            const userIds = getSelectedUserIds();
+            
+            if (userIds.length === 0) {
+                alert('No users selected');
+                return;
+            }
+            
+            // Create confirmation modal
+            const modal = document.createElement('div');
+            modal.className = 'modal-overlay';
+            modal.innerHTML = `
+                <div class="modal-content">
+                    <div class="modal-header">
+                        <h2>⚠️ Delete ${userIds.length} User(s)</h2>
+                        <button class="modal-close" onclick="this.closest('.modal-overlay').remove()">×</button>
+                    </div>
+                    <div class="modal-body">
+                        <p><strong>Are you sure you want to delete ${userIds.length} user(s)?</strong></p>
+                        <p style="color: #e50914; margin-top: 10px;">⚠️ This will delete all associated data for these users including books, summaries, and quizzes.</p>
+                        
+                        <div class="form-group" style="margin-top: 20px;">
+                            <label><strong>Delete Type:</strong></label>
+                            <div style="margin-top: 10px;">
+                                <label style="display: block; margin-bottom: 10px; cursor: pointer;">
+                                    <input type="radio" name="bulkDeleteType" value="soft" checked style="margin-right: 8px;">
+                                    <strong>Soft Delete</strong> - Mark as deleted but keep data (can be restored)
+                                </label>
+                                <label style="display: block; cursor: pointer;">
+                                    <input type="radio" name="bulkDeleteType" value="hard" style="margin-right: 8px;">
+                                    <strong>Hard Delete</strong> - Permanently remove all data (cannot be undone)
+                                </label>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button class="btn btn-secondary" onclick="this.closest('.modal-overlay').remove()">Cancel</button>
+                        <button class="btn btn-danger" onclick="executeBulkDelete()">Delete Users</button>
+                    </div>
+                </div>
+            `;
+            
+            document.body.appendChild(modal);
+        }
+
+        // Execute bulk delete
+        function executeBulkDelete() {
+            const userIds = getSelectedUserIds();
+            const deleteType = document.querySelector('input[name="bulkDeleteType"]:checked').value;
+            
+            // Final confirmation for hard delete
+            if (deleteType === 'hard') {
+                if (!confirm(`⚠️ FINAL WARNING: Hard delete is PERMANENT and cannot be undone for ${userIds.length} user(s). Are you absolutely sure?`)) {
+                    return;
+                }
+            }
+            
+            // Close modal
+            document.querySelector('.modal-overlay').remove();
+            
+            // Show progress indicator
+            showBulkProgress('Deleting users...', 0);
+            
+            fetch('/admin/users/bulk', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    action: 'delete',
+                    user_ids: userIds,
+                    delete_type: deleteType
+                })
+            })
+            .then(res => res.json())
+            .then(data => {
+                hideBulkProgress();
+                
+                if (data.error) {
+                    alert(data.error);
+                } else {
+                    showBulkResults(data.results, 'delete');
+                    clearSelection();
+                    loadUsers();
+                }
+            })
+            .catch(() => {
+                hideBulkProgress();
+                alert('Failed to delete users');
+            });
+        }
+
+        // Show bulk operation progress indicator
+        function showBulkProgress(message, progress) {
+            // Remove existing progress if any
+            hideBulkProgress();
+            
+            const progressDiv = document.createElement('div');
+            progressDiv.id = 'bulkProgressIndicator';
+            progressDiv.className = 'bulk-progress-overlay';
+            progressDiv.innerHTML = `
+                <div class="bulk-progress-content">
+                    <div class="bulk-progress-spinner"></div>
+                    <p class="bulk-progress-message">${message}</p>
+                    <div class="bulk-progress-bar">
+                        <div class="bulk-progress-fill" style="width: ${progress}%"></div>
+                    </div>
+                </div>
+            `;
+            
+            document.body.appendChild(progressDiv);
+        }
+
+        // Hide bulk operation progress indicator
+        function hideBulkProgress() {
+            const progressDiv = document.getElementById('bulkProgressIndicator');
+            if (progressDiv) {
+                progressDiv.remove();
+            }
+        }
+
+        // Show bulk operation results summary
+        function showBulkResults(results, action) {
+            const successCount = results.success.length;
+            const failedCount = results.failed.length;
+            const totalCount = results.total;
+            
+            let message = `<div style="margin-bottom: 15px;">
+                <p><strong>Bulk ${action} completed</strong></p>
+                <p>✅ Successful: ${successCount} / ${totalCount}</p>`;
+            
+            if (failedCount > 0) {
+                message += `<p>❌ Failed: ${failedCount}</p>`;
+                message += `<div style="margin-top: 10px; max-height: 200px; overflow-y: auto; background: rgba(229, 9, 20, 0.1); padding: 10px; border-radius: 4px;">
+                    <p><strong>Failed operations:</strong></p>
+                    <ul style="margin: 5px 0; padding-left: 20px;">`;
+                
+                results.failed.forEach(fail => {
+                    message += `<li>User ID ${fail.user_id}: ${fail.reason}</li>`;
+                });
+                
+                message += `</ul></div>`;
+            }
+            
+            message += `</div>`;
+            
+            // Create results modal
+            const modal = document.createElement('div');
+            modal.className = 'modal-overlay';
+            modal.innerHTML = `
+                <div class="modal-content">
+                    <div class="modal-header">
+                        <h2>Bulk Operation Results</h2>
+                        <button class="modal-close" onclick="this.closest('.modal-overlay').remove()">×</button>
+                    </div>
+                    <div class="modal-body">
+                        ${message}
+                    </div>
+                    <div class="modal-footer">
+                        <button class="btn btn-primary" onclick="this.closest('.modal-overlay').remove()">Close</button>
+                    </div>
+                </div>
+            `;
+            
+            document.body.appendChild(modal);
+        }
+
+        // Load books data
+        function loadBooks() {
+            showLoading('books', true);
+            showEmptyState('books', false);
+            
+            // Show skeleton loader, hide table
+            showElement('booksSkeletonLoader', true);
+            showElement('booksTable', false);
+            
+            fetch('/admin/books')
+                .then(res => res.json())
+                .then(data => {
+                    showLoading('books', false);
+                    
+                    // Hide skeleton loader, show table
+                    showElement('booksSkeletonLoader', false);
+                    showElement('booksTable', true);
+                    
+                    if (data.books && data.books.length > 0) {
+                        const tbody = document.querySelector('#booksTable tbody');
+                        tbody.innerHTML = data.books.map(book => `
+                            <tr>
+                                <td>${book.book_id}</td>
+                                <td>${book.book_title}</td>
+                                <td>${book.user_id}</td>
+                                <td>${book.user_name}</td>
+                                <td>
+                                    <button class="btn-action btn-delete" onclick="adminDeleteBook(${book.book_id}, '${book.book_title.replace(/'/g, "\\'")}')" title="Delete book">🗑️</button>
+                                </td>
+                            </tr>
+                        `).join('');
+                        showEmptyState('books', false);
+                    } else {
+                        showElement('booksTable', false);
+                        showEmptyState('books', true);
+                    }
+                })
+                .catch(() => {
+                    showLoading('books', false);
+                    showElement('booksSkeletonLoader', false);
+                    showElement('booksTable', false);
+                    showEmptyState('books', true);
+                });
+        }
+
+        // Admin delete functions
+        function adminDeleteBook(bookId, bookTitle) {
+            if (!confirm(`Delete book "${bookTitle}"? This cannot be undone.`)) return;
+            fetch(`/admin/content/${bookId}`, {
+                method: 'DELETE',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ content_type: 'book' })
+            })
+            .then(res => res.json())
+            .then(data => {
+                if (data.success) {
+                    loadBooks();
+                } else {
+                    alert('Failed to delete book: ' + (data.error || data.message));
+                }
+            })
+            .catch(() => alert('Failed to delete book'));
+        }
+
+        function adminDeleteSummary(summaryId, bookTitle) {
+            if (!confirm(`Delete summary for "${bookTitle}"? This cannot be undone.`)) return;
+            fetch(`/admin/content/${summaryId}`, {
+                method: 'DELETE',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ content_type: 'summary' })
+            })
+            .then(res => res.json())
+            .then(data => {
+                if (data.success) {
+                    loadSummaries();
+                } else {
+                    alert('Failed to delete summary: ' + (data.error || data.message));
+                }
+            })
+            .catch(() => alert('Failed to delete summary'));
+        }
+
+        // Load summaries data
+        function loadSummaries() {
+            showLoading('summaries', true);
+            showEmptyState('summaries', false);
+            
+            // Show skeleton loader, hide table
+            showElement('summariesSkeletonLoader', true);
+            showElement('summariesTable', false);
+            
+            fetch('/admin/summaries')
+                .then(res => res.json())
+                .then(data => {
+                    showLoading('summaries', false);
+                    
+                    // Hide skeleton loader, show table
+                    showElement('summariesSkeletonLoader', false);
+                    showElement('summariesTable', true);
+                    
+                    if (data.summaries && data.summaries.length > 0) {
+                        const tbody = document.querySelector('#summariesTable tbody');
+                        tbody.innerHTML = data.summaries.map(summary => `
+                            <tr>
+                                <td>${summary.summary_id}</td>
+                                <td>${summary.book_title}</td>
+                                <td>${summary.user_name}</td>
+                                <td>${summary.summary_type}</td>
+                                <td class="summary-preview" title="${summary.summary_text}">${summary.summary_text}</td>
+                                <td>
+                                    <button class="btn-action btn-delete" onclick="adminDeleteSummary(${summary.summary_id}, '${summary.book_title.replace(/'/g, "\\'")}')" title="Delete summary">🗑️</button>
+                                </td>
+                            </tr>
+                        `).join('');
+                        showEmptyState('summaries', false);
+                    } else {
+                        showElement('summariesTable', false);
+                        showEmptyState('summaries', true);
+                    }
+                })
+                .catch(() => {
+                    showLoading('summaries', false);
+                    showElement('summariesSkeletonLoader', false);
+                    showElement('summariesTable', false);
+                    showEmptyState('summaries', true);
+                });
+        }
+
+        // Logout function
+        function logout() {
+            fetch('/logout', { method: 'POST', credentials: 'same-origin' })
+                .then(res => {
+                    if (res.status === 401) {
+                        alert('Session expired. Please log in again.');
+                        setTimeout(() => { window.location.href = '/admin_login'; }, 2000);
+                        throw new Error('Authentication required');
+                    }
+                    return res.json();
+                })
+                .then(data => window.location.href = data.redirect)
+                .catch(err => { if (err.message !== 'Authentication required') window.location.href = '/'; });
+        }
+
+        // ============================================================================
+        // ANALYTICS FUNCTIONS - US-025
+        // ============================================================================
+
+        let usersChart = null;
+        let summariesChart = null;
+
+        function loadAnalytics() {
+            const timeRange = document.getElementById('timeRangeSelector').value;
+            
+            showElement('analyticsLoading', true);
+            
+            fetch(`/admin/analytics?time_range=${timeRange}`)
+                .then(res => res.json())
+                .then(data => {
+                    showElement('analyticsLoading', false);
+                    
+                    if (data.error) {
+                        alert(data.error);
+                        return;
+                    }
+                    
+                    // Update metrics
+                    document.getElementById('totalUsers').textContent = data.metrics.total_users;
+                    document.getElementById('activeUsers').textContent = data.metrics.active_users;
+                    document.getElementById('totalSummaries').textContent = data.metrics.total_summaries;
+                    document.getElementById('totalBooks').textContent = data.metrics.total_books;
+                    
+                    // Update charts
+                    updateUsersChart(data.users_over_time);
+                    updateSummariesChart(data.summaries_per_day);
+                    
+                    // Update most active users table
+                    updateActiveUsersTable(data.most_active_users);
+                })
+                .catch(err => {
+                    showElement('analyticsLoading', false);
+                    console.error('Error loading analytics:', err);
+                    alert('Failed to load analytics');
+                });
+        }
+
+        function updateUsersChart(data) {
+            const ctx = document.getElementById('usersChart').getContext('2d');
+            
+            // Destroy existing chart if it exists
+            if (usersChart) {
+                usersChart.destroy();
+            }
+            
+            usersChart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: data.map(d => d.date),
+                    datasets: [{
+                        label: 'New Users',
+                        data: data.map(d => d.count),
+                        borderColor: '#e50914',
+                        backgroundColor: 'rgba(229, 9, 20, 0.1)',
+                        borderWidth: 2,
+                        fill: true,
+                        tension: 0.4
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: true,
+                    plugins: {
+                        legend: {
+                            display: true,
+                            labels: {
+                                color: '#fff'
+                            }
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            ticks: {
+                                color: '#fff',
+                                stepSize: 1
+                            },
+                            grid: {
+                                color: 'rgba(255, 255, 255, 0.1)'
+                            }
+                        },
+                        x: {
+                            ticks: {
+                                color: '#fff'
+                            },
+                            grid: {
+                                color: 'rgba(255, 255, 255, 0.1)'
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
+        function updateSummariesChart(data) {
+            const ctx = document.getElementById('summariesChart').getContext('2d');
+            
+            // Destroy existing chart if it exists
+            if (summariesChart) {
+                summariesChart.destroy();
+            }
+            
+            summariesChart = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: data.map(d => d.date),
+                    datasets: [{
+                        label: 'Summaries Generated',
+                        data: data.map(d => d.count),
+                        backgroundColor: 'rgba(229, 9, 20, 0.8)',
+                        borderColor: '#e50914',
+                        borderWidth: 1
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: true,
+                    plugins: {
+                        legend: {
+                            display: true,
+                            labels: {
+                                color: '#fff'
+                            }
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            ticks: {
+                                color: '#fff',
+                                stepSize: 1
+                            },
+                            grid: {
+                                color: 'rgba(255, 255, 255, 0.1)'
+                            }
+                        },
+                        x: {
+                            ticks: {
+                                color: '#fff'
+                            },
+                            grid: {
+                                color: 'rgba(255, 255, 255, 0.1)'
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
+        function updateActiveUsersTable(users) {
+            const tbody = document.querySelector('#activeUsersTable tbody');
+            
+            if (users.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="6" style="text-align: center; padding: 20px;">No active users found</td></tr>';
+                return;
+            }
+            
+            tbody.innerHTML = users.map(user => `
+                <tr>
+                    <td>${user.user_id}</td>
+                    <td>${user.name}</td>
+                    <td>${user.email}</td>
+                    <td>${user.book_count}</td>
+                    <td>${user.summary_count}</td>
+                    <td><strong>${user.activity_score}</strong></td>
+                </tr>
+            `).join('');
+        }
+
+        function exportAnalytics(format) {
+            const timeRange = document.getElementById('timeRangeSelector').value;
+            
+            if (format === 'csv') {
+                window.location.href = `/admin/analytics?time_range=${timeRange}&export=csv`;
+            }
+        }
+
+        // ============================================================================
+        // ACTIVITY LOGS FUNCTIONS - US-026
+        // ============================================================================
+
+        let currentActivityPage = 1;
+        let activityFilters = {
+            search: '',
+            action: '',
+            dateFrom: '',
+            dateTo: ''
+        };
+
+        function loadActivityLogs(page = 1) {
+            currentActivityPage = page;
+            showLoading('activity', true);
+            showEmptyState('activity', false);
+            
+            // Build query parameters
+            const params = new URLSearchParams({
+                page: page,
+                per_page: 50
+            });
+            
+            if (activityFilters.search) params.append('search', activityFilters.search);
+            if (activityFilters.action) params.append('action', activityFilters.action);
+            if (activityFilters.dateFrom) params.append('date_from', activityFilters.dateFrom);
+            if (activityFilters.dateTo) params.append('date_to', activityFilters.dateTo);
+            
+            fetch(`/admin/activity_logs?${params}`)
+                .then(res => res.json())
+                .then(data => {
+                    showLoading('activity', false);
+                    
+                    if (data.logs && data.logs.length > 0) {
+                        renderActivityLogs(data.logs);
+                        renderActivityPagination(data.pagination);
+                        
+                        // Populate action filter dropdown if not already done
+                        if (data.available_actions && document.getElementById('actionFilter').options.length === 1) {
+                            const actionFilter = document.getElementById('actionFilter');
+                            data.available_actions.forEach(action => {
+                                const option = document.createElement('option');
+                                option.value = action;
+                                option.textContent = action.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase());
+                                actionFilter.appendChild(option);
+                            });
+                        }
+                    } else {
+                        showEmptyState('activity', true);
+                        document.querySelector('#activityLogsTable tbody').innerHTML = '';
+                        document.getElementById('activityPagination').innerHTML = '';
+                    }
+                })
+                .catch(err => {
+                    console.error('Error loading activity logs:', err);
+                    showLoading('activity', false);
+                    showEmptyState('activity', true);
+                });
+        }
+
+        function renderActivityLogs(logs) {
+            const tbody = document.querySelector('#activityLogsTable tbody');
+            tbody.innerHTML = logs.map(log => {
+                const timestamp = new Date(log.created_at).toLocaleString();
+                const entityInfo = log.entity_type ? `${log.entity_type} #${log.entity_id || 'N/A'}` : 'N/A';
+                const details = log.details || 'N/A';
+                
+                return `
+                    <tr>
+                        <td>${log.log_id}</td>
+                        <td>
+                            <div><strong>${log.user_name || 'Unknown'}</strong></div>
+                            <div style="font-size: 12px; color: #999;">${log.email || 'N/A'}</div>
+                        </td>
+                        <td><span class="action-badge">${log.action.replace(/_/g, ' ')}</span></td>
+                        <td>${entityInfo}</td>
+                        <td>${log.ip_address || 'N/A'}</td>
+                        <td>${timestamp}</td>
+                        <td style="max-width: 300px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;" title="${details}">${details}</td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        function renderActivityPagination(pagination) {
+            const container = document.getElementById('activityPagination');
+            
+            if (pagination.total_pages <= 1) {
+                container.innerHTML = '';
+                return;
+            }
+            
+            let html = '<div class="pagination">';
+            html += `<div class="pagination-info">Page ${pagination.current_page} of ${pagination.total_pages} (${pagination.total_count} total logs)</div>`;
+            html += '<div class="pagination-buttons">';
+            
+            // Previous button
+            if (pagination.has_prev) {
+                html += `<button class="btn btn-secondary" onclick="loadActivityLogs(${pagination.current_page - 1})">← Previous</button>`;
+            }
+            
+            // Page numbers (show current, prev, next, first, last)
+            const pages = [];
+            if (pagination.current_page > 2) pages.push(1);
+            if (pagination.current_page > 3) pages.push('...');
+            if (pagination.current_page > 1) pages.push(pagination.current_page - 1);
+            pages.push(pagination.current_page);
+            if (pagination.current_page < pagination.total_pages) pages.push(pagination.current_page + 1);
+            if (pagination.current_page < pagination.total_pages - 2) pages.push('...');
+            if (pagination.current_page < pagination.total_pages - 1) pages.push(pagination.total_pages);
+            
+            pages.forEach(page => {
+                if (page === '...') {
+                    html += '<span class="pagination-ellipsis">...</span>';
+                } else if (page === pagination.current_page) {
+                    html += `<button class="btn btn-primary" disabled>${page}</button>`;
+                } else {
+                    html += `<button class="btn btn-secondary" onclick="loadActivityLogs(${page})">${page}</button>`;
+                }
+            });
+            
+            // Next button
+            if (pagination.has_next) {
+                html += `<button class="btn btn-secondary" onclick="loadActivityLogs(${pagination.current_page + 1})">Next →</button>`;
+            }
+            
+            html += '</div></div>';
+            container.innerHTML = html;
+        }
+
+        function handleActivitySearch(event) {
+            // Debounce search
+            clearTimeout(window.activitySearchTimeout);
+            window.activitySearchTimeout = setTimeout(() => {
+                activityFilters.search = event.target.value;
+                loadActivityLogs(1);
+            }, 500);
+        }
+
+        function clearActivityFilters() {
+            document.getElementById('activitySearch').value = '';
+            document.getElementById('actionFilter').value = '';
+            document.getElementById('dateFrom').value = '';
+            document.getElementById('dateTo').value = '';
+            
+            activityFilters = {
+                search: '',
+                action: '',
+                dateFrom: '',
+                dateTo: ''
+            };
+            
+            loadActivityLogs(1);
+        }
+
+        function exportActivityLogs() {
+            // Build query parameters
+            const params = new URLSearchParams({
+                export: 'csv'
+            });
+            
+            if (activityFilters.search) params.append('search', activityFilters.search);
+            if (activityFilters.action) params.append('action', activityFilters.action);
+            if (activityFilters.dateFrom) params.append('date_from', activityFilters.dateFrom);
+            if (activityFilters.dateTo) params.append('date_to', activityFilters.dateTo);
+            
+            // Download CSV
+            window.location.href = `/admin/activity_logs?${params}`;
+        }
+
+        // Update action filter handler
+        document.addEventListener('DOMContentLoaded', function() {
+            const actionFilter = document.getElementById('actionFilter');
+            if (actionFilter) {
+                actionFilter.addEventListener('change', function() {
+                    activityFilters.action = this.value;
+                    loadActivityLogs(1);
+                });
+            }
+            
+            const dateFrom = document.getElementById('dateFrom');
+            if (dateFrom) {
+                dateFrom.addEventListener('change', function() {
+                    activityFilters.dateFrom = this.value;
+                    loadActivityLogs(1);
+                });
+            }
+            
+            const dateTo = document.getElementById('dateTo');
+            if (dateTo) {
+                dateTo.addEventListener('change', function() {
+                    activityFilters.dateTo = this.value;
+                    loadActivityLogs(1);
+                });
+            }
+        });
+
+        // ===== SYSTEM HEALTH MONITORING FUNCTIONS - US-027 =====
+        
+        function loadSystemHealth() {
+            showLoading('health', true);
+            
+            fetch('/admin/health')
+                .then(res => res.json())
+                .then(data => {
+                    showLoading('health', false);
+                    
+                    if (data.error) {
+                        console.error('Error loading system health:', data.error);
+                        return;
+                    }
+                    
+                    // Update overall status banner
+                    updateOverallStatus(data.overall_status, data.alerts);
+                    
+                    // Update alerts section
+                    updateAlerts(data.alerts);
+                    
+                    // Update server status
+                    updateServerStatus(data.server);
+                    
+                    // Update database status
+                    updateDatabaseStatus(data.database);
+                    
+                    // Update AI model status
+                    updateAIModelStatus(data.ai_model);
+                    
+                    // Update disk usage
+                    updateDiskUsage(data.disk);
+                    
+                    // Update memory usage
+                    updateMemoryUsage(data.memory);
+                    
+                    // Update CPU usage
+                    updateCPUUsage(data.cpu_percent);
+                    
+                    // Update error rate
+                    updateErrorRate(data.error_rate);
+                })
+                .catch(err => {
+                    showLoading('health', false);
+                    console.error('Error loading system health:', err);
+                });
+        }
+        
+        function updateOverallStatus(status, alerts) {
+            const banner = document.getElementById('healthStatusBanner');
+            const icon = document.getElementById('overallStatusIcon');
+            const title = document.getElementById('overallStatusTitle');
+            const description = document.getElementById('overallStatusDescription');
+            
+            // Remove existing status classes
+            banner.className = 'health-status-banner';
+            
+            if (status === 'healthy') {
+                banner.classList.add('status-healthy');
+                icon.textContent = '✅';
+                title.textContent = 'All Systems Operational';
+                description.textContent = 'All system components are functioning normally';
+            } else if (status === 'warning') {
+                banner.classList.add('status-warning');
+                icon.textContent = '⚠️';
+                title.textContent = 'System Warning';
+                description.textContent = `${alerts.filter(a => a.level === 'warning').length} warning(s) detected`;
+            } else if (status === 'critical') {
+                banner.classList.add('status-critical');
+                icon.textContent = '🚨';
+                title.textContent = 'Critical Issues Detected';
+                description.textContent = `${alerts.filter(a => a.level === 'critical').length} critical issue(s) require attention`;
+            }
+        }
+        
+        function updateAlerts(alerts) {
+            const alertsSection = document.getElementById('healthAlerts');
+            const alertsList = document.getElementById('alertsList');
+            
+            if (alerts && alerts.length > 0) {
+                alertsSection.style.display = 'block';
+                alertsList.innerHTML = alerts.map(alert => `
+                    <div class="alert-item alert-${alert.level}">
+                        <span class="alert-icon">${alert.level === 'critical' ? '🚨' : '⚠️'}</span>
+                        <span class="alert-message">${alert.message}</span>
+                    </div>
+                `).join('');
+            } else {
+                alertsSection.style.display = 'none';
+            }
+        }
+        
+        function updateServerStatus(server) {
+            document.getElementById('serverStatusBadge').textContent = server.status;
+            document.getElementById('serverStatusBadge').className = `health-badge badge-${server.status}`;
+            
+            // Convert uptime to human-readable format
+            const uptimeHours = Math.floor(server.uptime_seconds / 3600);
+            const uptimeDays = Math.floor(uptimeHours / 24);
+            const remainingHours = uptimeHours % 24;
+            
+            document.getElementById('serverUptime').textContent = 
+                uptimeDays > 0 ? `${uptimeDays}d ${remainingHours}h` : `${uptimeHours}h`;
+            
+            // Format timestamp
+            const timestamp = new Date(server.timestamp);
+            document.getElementById('serverTimestamp').textContent = timestamp.toLocaleString();
+        }
+        
+        function updateDatabaseStatus(database) {
+            document.getElementById('databaseStatusBadge').textContent = database.status;
+            document.getElementById('databaseStatusBadge').className = `health-badge badge-${database.status}`;
+            
+            document.getElementById('dbResponseTime').textContent = `${database.response_time_ms}ms`;
+            
+            if (database.stats) {
+                document.getElementById('dbUsersCount').textContent = database.stats.users_count || 0;
+                document.getElementById('dbBooksCount').textContent = database.stats.books_count || 0;
+                document.getElementById('dbSummariesCount').textContent = database.stats.summaries_count || 0;
+            }
+        }
+        
+        function updateAIModelStatus(aiModel) {
+            document.getElementById('aiModelStatusBadge').textContent = aiModel.status;
+            document.getElementById('aiModelStatusBadge').className = `health-badge badge-${aiModel.status}`;
+            
+            document.getElementById('aiModelName').textContent = aiModel.model_name;
+            document.getElementById('aiModelStatus').textContent = 
+                aiModel.status === 'healthy' ? 'Operational' : `Error: ${aiModel.error}`;
+        }
+        
+        function updateDiskUsage(disk) {
+            document.getElementById('diskStatusBadge').textContent = disk.status;
+            document.getElementById('diskStatusBadge').className = `health-badge badge-${disk.status}`;
+            
+            document.getElementById('diskTotal').textContent = `${disk.total_gb} GB`;
+            document.getElementById('diskUsed').textContent = `${disk.used_gb} GB`;
+            document.getElementById('diskFree').textContent = `${disk.free_gb} GB`;
+            document.getElementById('diskUsagePercent').textContent = `${disk.usage_percent}%`;
+            
+            const progressFill = document.getElementById('diskProgressFill');
+            progressFill.style.width = `${disk.usage_percent}%`;
+            
+            // Color code based on usage
+            if (disk.usage_percent >= 90) {
+                progressFill.style.background = '#e50914';
+            } else if (disk.usage_percent >= 80) {
+                progressFill.style.background = '#ff9800';
+            } else {
+                progressFill.style.background = '#4caf50';
+            }
+        }
+        
+        function updateMemoryUsage(memory) {
+            document.getElementById('memoryStatusBadge').textContent = memory.status;
+            document.getElementById('memoryStatusBadge').className = `health-badge badge-${memory.status}`;
+            
+            document.getElementById('memoryTotal').textContent = `${memory.total_gb} GB`;
+            document.getElementById('memoryUsed').textContent = `${memory.used_gb} GB`;
+            document.getElementById('memoryFree').textContent = `${memory.free_gb} GB`;
+            document.getElementById('memoryUsagePercent').textContent = `${memory.usage_percent}%`;
+            
+            const progressFill = document.getElementById('memoryProgressFill');
+            progressFill.style.width = `${memory.usage_percent}%`;
+            
+            // Color code based on usage
+            if (memory.usage_percent >= 90) {
+                progressFill.style.background = '#e50914';
+            } else if (memory.usage_percent >= 80) {
+                progressFill.style.background = '#ff9800';
+            } else {
+                progressFill.style.background = '#4caf50';
+            }
+        }
+        
+        function updateCPUUsage(cpuPercent) {
+            document.getElementById('cpuUsage').textContent = `${cpuPercent}%`;
+            document.getElementById('cpuUsagePercent').textContent = `${cpuPercent}%`;
+            
+            const progressFill = document.getElementById('cpuProgressFill');
+            progressFill.style.width = `${cpuPercent}%`;
+            
+            // Determine status badge
+            let status = 'healthy';
+            if (cpuPercent >= 90) {
+                status = 'critical';
+                progressFill.style.background = '#e50914';
+            } else if (cpuPercent >= 80) {
+                status = 'warning';
+                progressFill.style.background = '#ff9800';
+            } else {
+                progressFill.style.background = '#4caf50';
+            }
+            
+            document.getElementById('cpuStatusBadge').textContent = status;
+            document.getElementById('cpuStatusBadge').className = `health-badge badge-${status}`;
+        }
+        
+        function updateErrorRate(errorRate) {
+            document.getElementById('errorTotalActions').textContent = errorRate.total_actions;
+            document.getElementById('errorCount').textContent = errorRate.error_count;
+            document.getElementById('errorRate').textContent = `${errorRate.error_rate}%`;
+            
+            // Show recent errors if any
+            const recentErrorsSection = document.getElementById('recentErrorsSection');
+            const recentErrorsList = document.getElementById('recentErrorsList');
+            
+            if (errorRate.recent_errors && errorRate.recent_errors.length > 0) {
+                recentErrorsSection.style.display = 'block';
+                recentErrorsList.innerHTML = errorRate.recent_errors.map(error => `
+                    <div class="error-item">
+                        <span class="error-action">${error.action}</span>
+                        <span class="error-details">${error.details || 'No details'}</span>
+                        <span class="error-time">${new Date(error.created_at).toLocaleString()}</span>
+                    </div>
+                `).join('');
+            } else {
+                recentErrorsSection.style.display = 'none';
+            }
+        }
+
+        // ===== CONTENT MODERATION FUNCTIONS - US-028 =====
+        
+        let moderationCurrentPage = 1;
+        let moderationTotalPages = 1;
+        
+        function loadModerationContent() {
+            showLoading('moderation', true);
+            
+            const contentType = document.getElementById('contentTypeFilter').value;
+            const flaggedOnly = document.getElementById('flaggedOnlyFilter').checked;
+            
+            fetch(`/admin/content/all?page=${moderationCurrentPage}&per_page=20&content_type=${contentType}&flagged_only=${flaggedOnly}`)
+                .then(response => response.json())
+                .then(data => {
+                    displayModerationContent(data);
+                    updateModerationPagination(data);
+                    
+                    // Load flagged count
+                    loadFlaggedCount();
+                    
+                    showLoading('moderation', false);
+                })
+                .catch(error => {
+                    console.error('Error loading moderation content:', error);
+                    showLoading('moderation', false);
+                    alert('Failed to load content');
+                });
+        }
+        
+        function loadFlaggedCount() {
+            fetch('/admin/content/flagged')
+                .then(response => response.json())
+                .then(data => {
+                    const count = data.count || 0;
+                    document.getElementById('flaggedCount').textContent = count;
+                    document.getElementById('flaggedSummary').style.display = count > 0 ? 'block' : 'none';
+                })
+                .catch(error => {
+                    console.error('Error loading flagged count:', error);
+                });
+        }
+        
+        function displayModerationContent(data) {
+            const tbody = document.getElementById('moderationContentList');
+            tbody.innerHTML = '';
+            
+            if (!data.items || data.items.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="6" class="text-center">No content found</td></tr>';
+                return;
+            }
+            
+            data.items.forEach(item => {
+                const row = document.createElement('tr');
+                if (item.is_flagged) {
+                    row.classList.add('flagged-row');
+                }
+                
+                const typeIcon = item.content_type === 'book' ? '📚' : '📄';
+                const statusBadge = item.is_flagged 
+                    ? '<span class="badge badge-danger">Flagged</span>' 
+                    : '<span class="badge badge-success">Active</span>';
+                
+                const createdDate = new Date(item.created_at).toLocaleDateString();
+                
+                row.innerHTML = `
+                    <td>${typeIcon} ${item.content_type}</td>
+                    <td>
+                        <div class="content-title">${item.title}</div>
+                        ${item.flag_reason ? `<div class="flag-reason">⚠️ ${item.flag_reason}</div>` : ''}
+                    </td>
+                    <td>
+                        <div>${item.owner_name}</div>
+                        <div class="text-muted">${item.owner_email}</div>
+                    </td>
+                    <td>${createdDate}</td>
+                    <td>${statusBadge}</td>
+                    <td>
+                        <div class="action-buttons">
+                            ${!item.is_flagged ? 
+                                `<button class="btn btn-sm btn-warning" onclick="openFlagModal(${item.id}, '${item.content_type}')" data-tooltip="Flag this content">
+                                    🚩 Flag
+                                </button>` :
+                                `<button class="btn btn-sm btn-success" onclick="unflagContent(${item.id}, '${item.content_type}')" data-tooltip="Remove flag">
+                                    ✓ Unflag
+                                </button>`
+                            }
+                            <button class="btn btn-sm btn-danger" onclick="openDeleteContentModal(${item.id}, '${item.content_type}')" data-tooltip="Delete this content">
+                                🗑️ Delete
+                            </button>
+                        </div>
+                    </td>
+                `;
+                
+                tbody.appendChild(row);
+            });
+        }
+        
+        function updateModerationPagination(data) {
+            moderationTotalPages = data.total_pages || 1;
+            
+            document.getElementById('moderationPageInfo').textContent = 
+                `Page ${data.page} of ${moderationTotalPages} (${data.total_count} items)`;
+            
+            document.getElementById('moderationPrevBtn').disabled = data.page <= 1;
+            document.getElementById('moderationNextBtn').disabled = data.page >= moderationTotalPages;
+            
+            document.getElementById('moderationPagination').style.display = 
+                moderationTotalPages > 1 ? 'flex' : 'none';
+        }
+        
+        function changeModerationPage(delta) {
+            moderationCurrentPage += delta;
+            if (moderationCurrentPage < 1) moderationCurrentPage = 1;
+            if (moderationCurrentPage > moderationTotalPages) moderationCurrentPage = moderationTotalPages;
+            loadModerationContent();
+        }
+        
+        function openFlagModal(contentId, contentType) {
+            document.getElementById('flagContentId').value = contentId;
+            document.getElementById('flagContentType').value = contentType;
+            document.getElementById('flagReason').value = '';
+            document.getElementById('flagContentModal').classList.remove('hidden');
+        }
+        
+        function closeFlagModal() {
+            document.getElementById('flagContentModal').classList.add('hidden');
+        }
+        
+        function confirmFlagContent() {
+            const contentId = document.getElementById('flagContentId').value;
+            const contentType = document.getElementById('flagContentType').value;
+            const reason = document.getElementById('flagReason').value.trim();
+            
+            if (!reason) {
+                alert('Please provide a reason for flagging');
+                return;
+            }
+            
+            fetch(`/admin/content/${contentId}/flag`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({
+                    content_type: contentType,
+                    reason: reason
+                })
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    alert('Content flagged successfully');
+                    closeFlagModal();
+                    loadModerationContent();
+                } else {
+                    alert('Failed to flag content: ' + data.message);
+                }
+            })
+            .catch(error => {
+                console.error('Error flagging content:', error);
+                alert('Failed to flag content');
+            });
+        }
+        
+        function unflagContent(contentId, contentType) {
+            if (!confirm('Remove flag from this content?')) {
+                return;
+            }
+            
+            fetch(`/admin/content/${contentId}/unflag`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({
+                    content_type: contentType
+                })
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    alert('Flag removed successfully');
+                    loadModerationContent();
+                } else {
+                    alert('Failed to remove flag: ' + data.message);
+                }
+            })
+            .catch(error => {
+                console.error('Error unflagging content:', error);
+                alert('Failed to remove flag');
+            });
+        }
+        
+        function openDeleteContentModal(contentId, contentType) {
+            document.getElementById('deleteContentId').value = contentId;
+            document.getElementById('deleteContentType').value = contentType;
+            document.getElementById('deleteContentModal').classList.remove('hidden');
+        }
+        
+        function closeDeleteContentModal() {
+            document.getElementById('deleteContentModal').classList.add('hidden');
+        }
+        
+        function confirmDeleteContent() {
+            const contentId = document.getElementById('deleteContentId').value;
+            const contentType = document.getElementById('deleteContentType').value;
+            
+            fetch(`/admin/content/${contentId}`, {
+                method: 'DELETE',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({
+                    content_type: contentType
+                })
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    alert('Content deleted successfully');
+                    closeDeleteContentModal();
+                    loadModerationContent();
+                } else {
+                    alert('Failed to delete content: ' + data.message);
+                }
+            })
+            .catch(error => {
+                console.error('Error deleting content:', error);
+                alert('Failed to delete content');
+            });
+        }
+
+        // ===== SYSTEM SETTINGS FUNCTIONS - US-029 =====
+        
+        let currentSettings = {};
+        
+        function loadSettings() {
+            showLoading('settings', true);
+            
+            fetch('/admin/settings')
+                .then(response => response.json())
+                .then(data => {
+                    if (data.success) {
+                        currentSettings = data.settings;
+                        displaySettings(data.settings);
+                    } else {
+                        alert('Failed to load settings');
+                    }
+                    showLoading('settings', false);
+                })
+                .catch(error => {
+                    console.error('Error loading settings:', error);
+                    showLoading('settings', false);
+                    alert('Failed to load settings');
+                });
+        }
+        
+        function displaySettings(settings) {
+            // Display General settings
+            displaySettingsSection('general', settings.general || {}, 'generalSettings');
+            
+            // Display Security settings
+            displaySettingsSection('security', settings.security || {}, 'securitySettings');
+            
+            // Display AI settings
+            displaySettingsSection('ai', settings.ai || {}, 'aiSettings');
+            
+            // Display Email settings
+            displaySettingsSection('email', settings.email || {}, 'emailSettings');
+            
+            // Display Storage settings
+            displaySettingsSection('storage', settings.storage || {}, 'storageSettings');
+        }
+        
+        function displaySettingsSection(category, settings, containerId) {
+            const container = document.getElementById(containerId);
+            container.innerHTML = '';
+            
+            for (const [key, data] of Object.entries(settings)) {
+                const settingDiv = document.createElement('div');
+                settingDiv.className = 'setting-item';
+                
+                const label = document.createElement('label');
+                label.className = 'setting-label';
+                label.textContent = formatSettingLabel(key);
+                
+                const description = document.createElement('div');
+                description.className = 'setting-description';
+                description.textContent = data.description || '';
+                
+                let input;
+                if (data.data_type === 'boolean') {
+                    input = document.createElement('input');
+                    input.type = 'checkbox';
+                    input.checked = data.value;
+                    input.className = 'setting-checkbox';
+                } else if (data.data_type === 'integer' || data.data_type === 'float') {
+                    input = document.createElement('input');
+                    input.type = 'number';
+                    input.value = data.value;
+                    input.className = 'setting-input';
+                    if (data.data_type === 'float') {
+                        input.step = '0.1';
+                    }
+                } else {
+                    input = document.createElement('input');
+                    input.type = 'text';
+                    input.value = data.value;
+                    input.className = 'setting-input';
+                }
+                
+                input.id = `setting_${key}`;
+                input.dataset.key = key;
+                input.dataset.category = category;
+                
+                settingDiv.appendChild(label);
+                settingDiv.appendChild(description);
+                settingDiv.appendChild(input);
+                
+                container.appendChild(settingDiv);
+            }
+        }
+        
+        function formatSettingLabel(key) {
+            return key.split('_').map(word => 
+                word.charAt(0).toUpperCase() + word.slice(1)
+            ).join(' ');
+        }
+        
+        function saveSettings() {
+            const settingsToUpdate = {};
+            
+            // Collect all changed settings
+            document.querySelectorAll('[data-key]').forEach(input => {
+                const key = input.dataset.key;
+                let value;
+                
+                if (input.type === 'checkbox') {
+                    value = input.checked;
+                } else if (input.type === 'number') {
+                    value = parseFloat(input.value) || 0;
+                } else {
+                    value = input.value;
+                }
+                
+                settingsToUpdate[key] = value;
+            });
+            
+            if (Object.keys(settingsToUpdate).length === 0) {
+                alert('No settings to save');
+                return;
+            }
+            
+            fetch('/admin/settings', {
+                method: 'PUT',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({
+                    settings: settingsToUpdate
+                })
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    alert('Settings saved successfully');
+                    loadSettings(); // Reload to show updated values
+                } else {
+                    if (data.errors) {
+                        alert('Validation errors:\n' + data.errors.join('\n'));
+                    } else {
+                        alert('Failed to save settings: ' + data.message);
+                    }
+                }
+            })
+            .catch(error => {
+                console.error('Error saving settings:', error);
+                alert('Failed to save settings');
+            });
+        }
+        
+        function exportSettings() {
+            fetch('/admin/settings/export')
+                .then(response => response.json())
+                .then(data => {
+                    if (data.success) {
+                        // Create download link
+                        const blob = new Blob([JSON.stringify(data.settings, null, 2)], {
+                            type: 'application/json'
+                        });
+                        const url = URL.createObjectURL(blob);
+                        const a = document.createElement('a');
+                        a.href = url;
+                        a.download = `settings_${new Date().toISOString().split('T')[0]}.json`;
+                        document.body.appendChild(a);
+                        a.click();
+                        document.body.removeChild(a);
+                        URL.revokeObjectURL(url);
+                        
+                        alert('Settings exported successfully');
+                    } else {
+                        alert('Failed to export settings');
+                    }
+                })
+                .catch(error => {
+                    console.error('Error exporting settings:', error);
+                    alert('Failed to export settings');
+                });
+        }
+        
+        function openImportModal() {
+            document.getElementById('importSettingsJson').value = '';
+            document.getElementById('importSettingsModal').classList.remove('hidden');
+        }
+        
+        function closeImportModal() {
+            document.getElementById('importSettingsModal').classList.add('hidden');
+        }
+        
+        function confirmImportSettings() {
+            const jsonText = document.getElementById('importSettingsJson').value.trim();
+            
+            if (!jsonText) {
+                alert('Please paste settings JSON');
+                return;
+            }
+            
+            try {
+                const settings = JSON.parse(jsonText);
+                
+                fetch('/admin/settings/import', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        settings: settings
+                    })
+                })
+                .then(response => response.json())
+                .then(data => {
+                    if (data.success) {
+                        alert('Settings imported successfully');
+                        closeImportModal();
+                        loadSettings();
+                    } else {
+                        alert('Failed to import settings: ' + data.message);
+                    }
+                })
+                .catch(error => {
+                    console.error('Error importing settings:', error);
+                    alert('Failed to import settings');
+                });
+            } catch (e) {
+                alert('Invalid JSON format');
+            }
+        }
+        
+        function viewSettingsHistory() {
+            document.getElementById('settingsHistoryModal').classList.remove('hidden');
+            
+            fetch('/admin/settings/history?limit=50')
+                .then(response => response.json())
+                .then(data => {
+                    if (data.success) {
+                        displaySettingsHistory(data.history);
+                    } else {
+                        alert('Failed to load settings history');
+                    }
+                })
+                .catch(error => {
+                    console.error('Error loading settings history:', error);
+                    alert('Failed to load settings history');
+                });
+        }
+        
+        function displaySettingsHistory(history) {
+            const tbody = document.getElementById('settingsHistoryList');
+            tbody.innerHTML = '';
+            
+            if (!history || history.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="5" class="text-center">No history found</td></tr>';
+                return;
+            }
+            
+            history.forEach(item => {
+                const row = document.createElement('tr');
+                const changedDate = new Date(item.changed_at).toLocaleString();
+                
+                row.innerHTML = `
+                    <td>${formatSettingLabel(item.setting_key)}</td>
+                    <td><code>${item.old_value}</code></td>
+                    <td><code>${item.new_value}</code></td>
+                    <td>
+                        <div>${item.changed_by_name}</div>
+                        <div class="text-muted">${item.changed_by_email}</div>
+                    </td>
+                    <td>${changedDate}</td>
+                `;
+                
+                tbody.appendChild(row);
+            });
+        }
+        
+        function closeHistoryModal() {
+            document.getElementById('settingsHistoryModal').classList.add('hidden');
+        }
+
+        // Load analytics by default on page load
+        loadAnalytics();
+    </script>
+
+    <style>
+        .role-badge {
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-size: 12px;
+            font-weight: 600;
+            text-transform: uppercase;
+        }
+        
+        .role-badge.user {
+            background: rgba(33, 150, 243, 0.2);
+            color: #2196f3;
+        }
+        
+        .role-badge.admin {
+            background: rgba(229, 9, 20, 0.2);
+            color: #e50914;
+        }
+
+        .status-badge {
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-size: 12px;
+            font-weight: 600;
+            text-transform: uppercase;
+        }
+
+        .status-badge.active {
+            background: rgba(76, 175, 80, 0.2);
+            color: #4caf50;
+        }
+
+        .status-badge.inactive {
+            background: rgba(158, 158, 158, 0.2);
+            color: #9e9e9e;
+        }
+
+        .btn-action {
+            background: none;
+            border: none;
+            font-size: 18px;
+            cursor: pointer;
+            padding: 4px 8px;
+            margin: 0 2px;
+            transition: transform 0.2s;
+        }
+
+        .btn-action:hover {
+            transform: scale(1.2);
+        }
+
+        .modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0, 0, 0, 0.8);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 10000;
+        }
+
+        .modal-content {
+            background: #1a1a1a;
+            border-radius: 8px;
+            max-width: 500px;
+            width: 90%;
+            max-height: 90vh;
+            overflow-y: auto;
+        }
+
+        .modal-header {
+            padding: 20px;
+            border-bottom: 1px solid #333;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .modal-header h2 {
+            margin: 0;
+            color: #fff;
+            font-size: 24px;
+        }
+
+        .modal-close {
+            background: none;
+            border: none;
+            color: #fff;
+            font-size: 32px;
+            cursor: pointer;
+            padding: 0;
+            width: 32px;
+            height: 32px;
+            line-height: 32px;
+        }
+
+        .modal-close:hover {
+            color: #e50914;
+        }
+
+        .modal-body {
+            padding: 20px;
+        }
+
+        .modal-footer {
+            padding: 20px;
+            border-top: 1px solid #333;
+            display: flex;
+            justify-content: flex-end;
+            gap: 10px;
+        }
+
+        .form-group {
+            margin-bottom: 20px;
+        }
+
+        .form-group label {
+            display: block;
+            color: #fff;
+            margin-bottom: 8px;
+            font-weight: 600;
+        }
+
+        .form-input {
+            width: 100%;
+            padding: 10px;
+            background: #2a2a2a;
+            border: 1px solid #444;
+            border-radius: 4px;
+            color: #fff;
+            font-size: 14px;
+        }
+
+        .form-input:focus {
+            outline: none;
+            border-color: #e50914;
+        }
+
+        .btn-secondary {
+            background: #444;
+            color: #fff;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 14px;
+        }
+
+        .btn-secondary:hover {
+            background: #555;
+        }
+
+        .btn-primary {
+            background: #e50914;
+            color: #fff;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 14px;
+        }
+
+        .btn-primary:hover {
+            background: #f40612;
+        }
+
+        .btn-danger {
+            background: #e50914;
+            color: #fff;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 600;
+        }
+
+        .btn-danger:hover {
+            background: #c00;
+        }
+
+        .btn-delete {
+            color: #e50914;
+        }
+
+        .btn-delete:hover {
+            color: #f40612;
+        }
+
+        /* Light theme support */
+        [data-theme="light"] .modal-content {
+            background: #fff;
+        }
+
+        [data-theme="light"] .modal-header,
+        [data-theme="light"] .modal-footer {
+            border-color: #ddd;
+        }
+
+        [data-theme="light"] .modal-header h2,
+        [data-theme="light"] .form-group label {
+            color: #141414;
+        }
+
+        [data-theme="light"] .form-input {
+            background: #f5f5f5;
+            border-color: #ddd;
+            color: #141414;
+        }
+
+        [data-theme="light"] .btn-secondary {
+            background: #ddd;
+            color: #141414;
+        }
+
+        [data-theme="light"] .btn-secondary:hover {
+            background: #ccc;
+        }
+
+        /* ============================================================================
+           BULK OPERATIONS STYLES - US-024
+           ============================================================================ */
+        
+        .bulk-actions-bar {
+            position: sticky;
+            top: 0;
+            z-index: 100;
+            background: rgba(229, 9, 20, 0.95);
+            backdrop-filter: blur(10px);
+            padding: 15px 20px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.3);
+            animation: slideDown 0.3s ease-out;
+        }
+
+        @keyframes slideDown {
+            from {
+                opacity: 0;
+                transform: translateY(-20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .bulk-actions-bar.hidden {
+            display: none;
+        }
+
+        .bulk-actions-info {
+            color: #fff;
+            font-weight: 600;
+            font-size: 16px;
+        }
+
+        .bulk-actions-controls {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        .btn-bulk {
+            background: rgba(255, 255, 255, 0.2);
+            color: #fff;
+            border: 1px solid rgba(255, 255, 255, 0.3);
+            padding: 8px 16px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 600;
+            transition: all 0.2s;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .btn-bulk:hover {
+            background: rgba(255, 255, 255, 0.3);
+            border-color: rgba(255, 255, 255, 0.5);
+            transform: translateY(-2px);
+        }
+
+        .btn-bulk-danger {
+            background: rgba(139, 0, 0, 0.8);
+            border-color: rgba(139, 0, 0, 1);
+        }
+
+        .btn-bulk-danger:hover {
+            background: rgba(139, 0, 0, 1);
+        }
+
+        .btn-bulk-cancel {
+            background: rgba(0, 0, 0, 0.3);
+            color: #fff;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            padding: 8px 16px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 600;
+            transition: all 0.2s;
+        }
+
+        .btn-bulk-cancel:hover {
+            background: rgba(0, 0, 0, 0.5);
+        }
+
+        /* Bulk progress indicator */
+        .bulk-progress-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0, 0, 0, 0.85);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 10001;
+        }
+
+        .bulk-progress-content {
+            background: #1a1a1a;
+            border-radius: 8px;
+            padding: 30px;
+            text-align: center;
+            min-width: 300px;
+        }
+
+        .bulk-progress-spinner {
+            width: 50px;
+            height: 50px;
+            border: 4px solid rgba(229, 9, 20, 0.2);
+            border-top-color: #e50914;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 20px;
+        }
+
+        @keyframes spin {
+            to {
+                transform: rotate(360deg);
+            }
+        }
+
+        .bulk-progress-message {
+            color: #fff;
+            font-size: 16px;
+            font-weight: 600;
+            margin-bottom: 15px;
+        }
+
+        .bulk-progress-bar {
+            width: 100%;
+            height: 8px;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 4px;
+            overflow: hidden;
+        }
+
+        .bulk-progress-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #e50914, #f40612);
+            transition: width 0.3s ease;
+        }
+
+        /* Checkbox styling */
+        .user-checkbox {
+            width: 18px;
+            height: 18px;
+            cursor: pointer;
+            accent-color: #e50914;
+        }
+
+        /* Responsive bulk actions */
+        @media (max-width: 768px) {
+            .bulk-actions-bar {
+                flex-direction: column;
+                gap: 15px;
+                align-items: stretch;
+            }
+
+            .bulk-actions-info {
+                text-align: center;
+            }
+
+            .bulk-actions-controls {
+                justify-content: center;
+            }
+
+            .btn-bulk,
+            .btn-bulk-cancel {
+                flex: 1;
+                justify-content: center;
+            }
+        }
+
+        /* ============================================================================
+           ANALYTICS STYLES - US-025
+           ============================================================================ */
+
+        .analytics-controls {
+            display: flex;
+            gap: 12px;
+            align-items: center;
+        }
+
+        .time-range-selector {
+            background: rgba(255, 255, 255, 0.1);
+            color: #fff;
+            border: 1px solid rgba(255, 255, 255, 0.3);
+            padding: 8px 16px;
+            border-radius: 4px;
+            font-size: 14px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .time-range-selector:hover {
+            background: rgba(255, 255, 255, 0.15);
+            border-color: rgba(255, 255, 255, 0.5);
+        }
+
+        .btn-export {
+            background: rgba(229, 9, 20, 0.8);
+            color: #fff;
+            border: 1px solid #e50914;
+            padding: 8px 16px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 600;
+            transition: all 0.2s;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .btn-export:hover {
+            background: #e50914;
+            transform: translateY(-2px);
+        }
+
+        .metrics-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 20px;
+            margin: 30px 0;
+        }
+
+        .metric-card {
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 8px;
+            padding: 24px;
+            display: flex;
+            align-items: center;
+            gap: 16px;
+            transition: all 0.3s;
+        }
+
+        .metric-card:hover {
+            background: rgba(255, 255, 255, 0.08);
+            border-color: rgba(255, 255, 255, 0.2);
+            transform: translateY(-4px);
+        }
+
+        .metric-icon {
+            font-size: 48px;
+            line-height: 1;
+        }
+
+        .metric-content {
+            flex: 1;
+        }
+
+        .metric-label {
+            color: rgba(255, 255, 255, 0.7);
+            font-size: 14px;
+            margin-bottom: 8px;
+        }
+
+        .metric-value {
+            color: #fff;
+            font-size: 32px;
+            font-weight: 700;
+        }
+
+        .charts-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(400px, 1fr));
+            gap: 30px;
+            margin: 30px 0;
+        }
+
+        .chart-container {
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 8px;
+            padding: 24px;
+        }
+
+        .chart-title {
+            color: #fff;
+            font-size: 18px;
+            font-weight: 600;
+            margin-bottom: 20px;
+        }
+
+        .active-users-section {
+            margin-top: 30px;
+        }
+
+        .section-subtitle {
+            color: #fff;
+            font-size: 20px;
+            font-weight: 600;
+            margin-bottom: 20px;
+        }
+
+        /* Activity Logs Styles - US-026 */
+        .activity-controls {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+        }
+
+        .activity-filters {
+            display: flex;
+            gap: 15px;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+            align-items: center;
+        }
+
+        .filter-group {
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+        }
+
+        .filter-input,
+        .filter-select {
+            padding: 10px;
+            background: #2a2a2a;
+            border: 1px solid #444;
+            border-radius: 4px;
+            color: #fff;
+            font-size: 14px;
+            min-width: 200px;
+        }
+
+        .filter-input:focus,
+        .filter-select:focus {
+            outline: none;
+            border-color: #e50914;
+        }
+
+        .action-badge {
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-size: 12px;
+            font-weight: 600;
+            background: rgba(33, 150, 243, 0.2);
+            color: #2196f3;
+            text-transform: capitalize;
+        }
+
+        .pagination-container {
+            margin-top: 20px;
+        }
+
+        .pagination {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 15px;
+        }
+
+        .pagination-info {
+            color: #999;
+            font-size: 14px;
+        }
+
+        .pagination-buttons {
+            display: flex;
+            gap: 5px;
+            flex-wrap: wrap;
+        }
+
+        .pagination-ellipsis {
+            padding: 8px 12px;
+            color: #999;
+        }
+
+        @media (max-width: 768px) {
+            .analytics-controls {
+                flex-direction: column;
+                align-items: stretch;
+            }
+
+            .metrics-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .charts-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .activity-filters {
+                flex-direction: column;
+                align-items: stretch;
+            }
+
+            .filter-input,
+            .filter-select {
+                min-width: 100%;
+            }
+
+            .pagination {
+                flex-direction: column;
+                align-items: stretch;
+            }
+
+            .pagination-buttons {
+                justify-content: center;
+            }
+        }
+
+        /* Health Monitoring Styles - US-027 */
+        .health-status-banner {
+            display: flex;
+            align-items: center;
+            padding: 20px;
+            border-radius: 8px;
+            margin-bottom: 30px;
+            background: rgba(255, 255, 255, 0.05);
+        }
+
+        .health-status-banner.status-healthy {
+            background: rgba(76, 175, 80, 0.1);
+            border: 2px solid #4caf50;
+        }
+
+        .health-status-banner.status-warning {
+            background: rgba(255, 152, 0, 0.1);
+            border: 2px solid #ff9800;
+        }
+
+        .health-status-banner.status-critical {
+            background: rgba(229, 9, 20, 0.1);
+            border: 2px solid #e50914;
+        }
+
+        .status-icon {
+            font-size: 48px;
+            margin-right: 20px;
+        }
+
+        .status-content {
+            flex: 1;
+        }
+
+        .status-title {
+            font-size: 24px;
+            font-weight: 600;
+            margin: 0 0 8px 0;
+            color: #fff;
+        }
+
+        .status-description {
+            font-size: 14px;
+            color: #999;
+            margin: 0;
+        }
+
+        .health-alerts {
+            margin-bottom: 30px;
+        }
+
+        .alerts-title {
+            font-size: 18px;
+            font-weight: 600;
+            margin-bottom: 15px;
+            color: #fff;
+        }
+
+        .alerts-list {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .alert-item {
+            display: flex;
+            align-items: center;
+            padding: 12px 16px;
+            border-radius: 6px;
+            background: rgba(255, 255, 255, 0.05);
+        }
+
+        .alert-item.alert-warning {
+            background: rgba(255, 152, 0, 0.1);
+            border-left: 4px solid #ff9800;
+        }
+
+        .alert-item.alert-critical {
+            background: rgba(229, 9, 20, 0.1);
+            border-left: 4px solid #e50914;
+        }
+
+        .alert-icon {
+            font-size: 20px;
+            margin-right: 12px;
+        }
+
+        .alert-message {
+            color: #fff;
+            font-size: 14px;
+        }
+
+        .health-metrics-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+
+        .health-card {
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 8px;
+            padding: 20px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .health-card-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 16px;
+        }
+
+        .health-card-title {
+            font-size: 16px;
+            font-weight: 600;
+            color: #fff;
+            margin: 0;
+        }
+
+        .health-badge {
+            padding: 4px 12px;
+            border-radius: 12px;
+            font-size: 11px;
+            font-weight: 600;
+            text-transform: uppercase;
+        }
+
+        .health-badge.badge-healthy {
+            background: rgba(76, 175, 80, 0.2);
+            color: #4caf50;
+        }
+
+        .health-badge.badge-warning {
+            background: rgba(255, 152, 0, 0.2);
+            color: #ff9800;
+        }
+
+        .health-badge.badge-critical,
+        .health-badge.badge-unhealthy {
+            background: rgba(229, 9, 20, 0.2);
+            color: #e50914;
+        }
+
+        .health-card-body {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .health-metric {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .metric-label {
+            font-size: 13px;
+            color: #999;
+        }
+
+        .metric-value {
+            font-size: 14px;
+            font-weight: 600;
+            color: #fff;
+        }
+
+        .health-progress {
+            margin-top: 8px;
+        }
+
+        .progress-bar {
+            width: 100%;
+            height: 8px;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 4px;
+            overflow: hidden;
+            margin-bottom: 4px;
+        }
+
+        .progress-fill {
+            height: 100%;
+            background: #4caf50;
+            transition: width 0.3s ease;
+        }
+
+        .progress-label {
+            font-size: 12px;
+            color: #999;
+        }
+
+        .health-section {
+            margin-bottom: 30px;
+        }
+
+        .section-subtitle {
+            font-size: 18px;
+            font-weight: 600;
+            margin-bottom: 15px;
+            color: #fff;
+        }
+
+        .error-rate-card {
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 8px;
+            padding: 20px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .error-rate-stats {
+            display: flex;
+            gap: 30px;
+            margin-bottom: 20px;
+        }
+
+        .error-stat {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+
+        .stat-label {
+            font-size: 13px;
+            color: #999;
+        }
+
+        .stat-value {
+            font-size: 20px;
+            font-weight: 600;
+            color: #fff;
+        }
+
+        .recent-errors {
+            margin-top: 20px;
+            padding-top: 20px;
+            border-top: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .errors-title {
+            font-size: 14px;
+            font-weight: 600;
+            margin-bottom: 12px;
+            color: #fff;
+        }
+
+        .errors-list {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .error-item {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+            padding: 10px;
+            background: rgba(229, 9, 20, 0.05);
+            border-radius: 4px;
+            border-left: 3px solid #e50914;
+        }
+
+        .error-action {
+            font-size: 13px;
+            font-weight: 600;
+            color: #e50914;
+        }
+
+        .error-details {
+            font-size: 12px;
+            color: #999;
+        }
+
+        .error-time {
+            font-size: 11px;
+            color: #666;
+        }
+
+        /* Responsive adjustments for health monitoring */
+        @media (max-width: 768px) {
+            .health-metrics-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .error-rate-stats {
+                flex-direction: column;
+                gap: 15px;
+            }
+
+            .status-icon {
+                font-size: 36px;
+            }
+
+            .status-title {
+                font-size: 20px;
+            }
+        }
+
+        /* Content Moderation Styles - US-028 */
+        .flagged-row {
+            background-color: rgba(229, 9, 20, 0.1);
+            border-left: 3px solid #e50914;
+        }
+
+        .flag-reason {
+            font-size: 12px;
+            color: #e50914;
+            margin-top: 4px;
+            font-style: italic;
+        }
+
+        .content-title {
+            font-weight: 500;
+            color: #fff;
+        }
+
+        .moderation-controls {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+        }
+
+        .filter-select {
+            padding: 8px 12px;
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            border-radius: 4px;
+            color: #fff;
+            font-size: 14px;
+        }
+
+        .checkbox-label {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            color: #fff;
+            cursor: pointer;
+        }
+
+        .checkbox-label input[type="checkbox"] {
+            cursor: pointer;
+        }
+
+        .flagged-summary {
+            margin-bottom: 20px;
+        }
+
+        .alert {
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+        }
+
+        .alert-warning {
+            background: rgba(255, 152, 0, 0.2);
+            border-left: 4px solid #ff9800;
+            color: #ff9800;
+        }
+
+        .action-buttons {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+
+        .btn-sm {
+            padding: 6px 12px;
+            font-size: 12px;
+        }
+
+        .modal {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.8);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+        }
+
+        .modal.hidden {
+            display: none;
+        }
+
+        .modal-content {
+            background: #1a1a1a;
+            border-radius: 8px;
+            max-width: 500px;
+            width: 90%;
+            max-height: 90vh;
+            overflow-y: auto;
+        }
+
+        .modal-header {
+            padding: 20px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .modal-header h3 {
+            margin: 0;
+            color: #fff;
+        }
+
+        .modal-close {
+            background: none;
+            border: none;
+            color: #fff;
+            font-size: 24px;
+            cursor: pointer;
+            padding: 0;
+            width: 30px;
+            height: 30px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .modal-body {
+            padding: 20px;
+        }
+
+        .modal-body p {
+            color: #b3b3b3;
+            margin-bottom: 15px;
+        }
+
+        .modal-body textarea {
+            width: 100%;
+            padding: 10px;
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            border-radius: 4px;
+            color: #fff;
+            font-family: inherit;
+            resize: vertical;
+        }
+
+        .modal-footer {
+            padding: 20px;
+            border-top: 1px solid rgba(255, 255, 255, 0.1);
+            display: flex;
+            justify-content: flex-end;
+            gap: 10px;
+        }
+
+        .warning-text {
+            color: #e50914;
+            font-weight: 600;
+        }
+
+        .badge {
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-size: 12px;
+            font-weight: 600;
+            text-transform: uppercase;
+        }
+
+        .badge-success {
+            background: rgba(76, 175, 80, 0.2);
+            color: #4caf50;
+        }
+
+        .badge-danger {
+            background: rgba(229, 9, 20, 0.2);
+            color: #e50914;
+        }
+
+        .text-muted {
+            color: #b3b3b3;
+            font-size: 12px;
+        }
+
+        .text-center {
+            text-align: center;
+        }
+
+        /* System Settings Styles - US-029 */
+        .settings-container {
+            display: flex;
+            flex-direction: column;
+            gap: 30px;
+        }
+
+        .settings-section {
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 8px;
+            padding: 20px;
+        }
+
+        .settings-section-title {
+            color: #fff;
+            font-size: 18px;
+            margin-bottom: 20px;
+            padding-bottom: 10px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .settings-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 20px;
+        }
+
+        .setting-item {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .setting-label {
+            color: #fff;
+            font-weight: 500;
+            font-size: 14px;
+        }
+
+        .setting-description {
+            color: #b3b3b3;
+            font-size: 12px;
+            margin-bottom: 4px;
+        }
+
+        .setting-input {
+            padding: 10px;
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            border-radius: 4px;
+            color: #fff;
+            font-size: 14px;
+        }
+
+        .setting-input:focus {
+            outline: none;
+            border-color: #e50914;
+        }
+
+        .setting-checkbox {
+            width: 20px;
+            height: 20px;
+            cursor: pointer;
+        }
+
+        .settings-controls {
+            display: flex;
+            gap: 10px;
+        }
+
+        .modal-large {
+            max-width: 800px;
+        }
+
+        code {
+            background: rgba(255, 255, 255, 0.1);
+            padding: 2px 6px;
+            border-radius: 3px;
+            font-family: 'Courier New', monospace;
+            font-size: 12px;
+        }
+
+        @media (max-width: 768px) {
+            .settings-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .settings-controls {
+                flex-direction: column;
+            }
+        }
+    </style>
+</body>
+</html>

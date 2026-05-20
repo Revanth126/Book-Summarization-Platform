@@ -1,0 +1,50 @@
+# Core Flask Framework
+flask==3.0.0
+flask-limiter==3.5.0
+flask-wtf==1.2.1
+werkzeug==3.0.1
+
+# Database
+mysql-connector-python==9.1.0
+
+# AI/ML Libraries
+transformers==4.36.0
+torch==2.1.0
+protobuf>=4.21.1
+
+# Environment and Configuration
+python-dotenv==1.0.0
+
+# System Monitoring
+psutil==5.9.6
+
+# HTTP Requests and Web Scraping
+requests==2.31.0
+beautifulsoup4==4.12.2
+
+# File Processing
+PyPDF2==3.0.1
+python-docx==1.1.0
+striprtf==0.0.26
+
+# Export Functionality
+reportlab==4.0.7
+
+# Caching
+redis==5.0.1
+
+# Security and Validation
+bleach==6.1.0
+
+# Testing Framework
+pytest==7.4.3
+pytest-cov==4.0.0
+
+# Accessibility Testing
+selenium==4.15.2
+
+# Development and Debugging
+coverage==7.3.2
+
+# Additional utilities
+lxml==4.9.3
