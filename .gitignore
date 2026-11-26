@@ -1,5 +1,6 @@
 # Exclude markdown files and Kiro specifications as requested
 *.md
+!README.md
 .kiro/
 *.docx
 
